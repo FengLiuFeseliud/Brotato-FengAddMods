@@ -9,8 +9,25 @@ const FENGLIU_DAMAGE_METER_SYNC_INTERVAL: = 1.0
 const FENGLIU_FORCED_FOG_META := "fengliu_forced_fog_wave"
 
 
+# 狂热满值传送门场景
+const FENGLIU_FANATIC_PORTAL_SCENE_PATH := "res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/portal/fengliu_fanatic_portal.tscn"
+# 狂热满值阈值
+const FENGLIU_FANATIC_MAX := 100.0
+# 额外计时秒数
+const FENGLIU_FANATIC_EXTRA_TIME := 15.0
+# 额外计时 1 秒折算的目标波次秒数
+const FENGLIU_FANATIC_ZONE_TIME_SCALE := 2.0
+# 满值轮询间隔
+const FENGLIU_FANATIC_CHECK_INTERVAL := 0.2
+# 额外计时中与暂停等待返回时的 HUD 计时颜色（与狂热条一致）
+const FENGLIU_FANATIC_TIMER_COLOR := Color( "ffd700" )
+# 狂热小条在经验条下方占用的高度
+const FENGLIU_FANATIC_HUD_SPACE := 7.0
+
+
 var _fengliu_damage_meter_sync_timer: float = 0.0
 var _fengliu_shield_hud = null
+var _fengliu_fanatic_hud = null
 
 
 var effect_fengliu_can_add_chance_stat_damage_when_pickup_gold = Keys.generate_hash("fengliu_can_add_chance_stat_damage_when_pickup_gold")
@@ -55,9 +72,29 @@ var fengliu_hp_upgrade_hash = Keys.generate_hash(fengliu_hp_upgrade_icon_data.my
 var _is_speedrun_ending: bool = false
 
 
+var fengliu_fanatic_hash = Keys.generate_hash("stat_fengliu_fanatic")
+var fengliu_fanatic_duration_hash = Keys.generate_hash("fengliu_fanatic_duration")
+var fengliu_fanatic_chance_hash = Keys.generate_hash("fengliu_fanatic_chance")
+var _fengliu_fanatic_portal = null
+var _fengliu_fanatic_check_accum: float = 0.0
+var _fengliu_fanatic_extra_timer: Timer = null
+var _fengliu_fanatic_extra_active: bool = false
+var _fengliu_fanatic_owner_index: int = -1
+var _fengliu_fanatic_zone_swapped: bool = false
+var _fengliu_fanatic_saved_texture: Texture = null
+var _fengliu_fanatic_saved_outline := Color.white
+var _fengliu_fanatic_saved_gradient := Color.white
+var _fengliu_fanatic_extra_manager = null
+var _fengliu_fanatic_timer_saved_color := Color.white
+var _fengliu_fanatic_timer_tinted: bool = false
+
+
 func _ready() -> void :
 	fengliu_reserve_shield_space()
+	fengliu_reserve_fanatic_space()
 	_fengliu_init_shield_hud()
+	_fengliu_init_fanatic_hud()
+	call_deferred("_fengliu_fanatic_init")
 
 
 # 待处理消耗品列表里多显示一个变异果图标
@@ -136,6 +173,61 @@ func _fengliu_init_shield_hud() -> void:
 
 	ModLoaderLog.info("FengliuShieldHUD created under UI/HUD", "FengAddMods")
 
+# 在每条玩家 HUD 的经验条下方插入占位，给狂热小条腾出空间
+func fengliu_reserve_fanatic_space() -> void :
+	for idx in [1, 2, 3, 4]:
+		var container = get_node_or_null("UI/HUD/LifeContainerP%d" % idx)
+		if container == null:
+			continue
+
+		if container.get_node_or_null("FengliuFanaticSpace") != null:
+			continue
+
+		var xp_bar = container.get_node_or_null("UIXPBarP%d" % idx)
+		if xp_bar == null:
+			continue
+
+		var spacer: = Control.new()
+		spacer.name = "FengliuFanaticSpace"
+		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		spacer.rect_min_size = Vector2(0.0, FENGLIU_FANATIC_HUD_SPACE)
+		container.add_child(spacer)
+		container.move_child(spacer, xp_bar.get_index() + 1)
+
+
+# 创建狂热值小条层
+func _fengliu_init_fanatic_hud() -> void:
+	if _fengliu_fanatic_hud != null and is_instance_valid(_fengliu_fanatic_hud):
+		return
+
+	var hud = get_node_or_null("UI/HUD")
+	if hud == null:
+		ModLoaderLog.error("FengliuFanaticHUD: UI/HUD not found", "FengAddMods")
+		return
+
+	var hud_script = load(
+		"res://mods-unpacked/FengLiu-FengAddMods/ui/fengliu_fanatic_hud.gd"
+	)
+	if hud_script == null:
+		ModLoaderLog.error("FengliuFanaticHUD: script not found", "FengAddMods")
+		return
+
+	_fengliu_fanatic_hud = hud_script.new()
+	_fengliu_fanatic_hud.name = "FengliuFanaticHUD"
+	hud.add_child(_fengliu_fanatic_hud)
+	_fengliu_fanatic_hud.set_anchors_and_margins_preset(Control.PRESET_WIDE)
+	_fengliu_fanatic_hud.setup(fengliu_fanatic_hash)
+	_fengliu_fanatic_hud.raise()
+
+	ModLoaderLog.info("FengliuFanaticHUD created under UI/HUD", "FengAddMods")
+
+
+# 刷新狂热小条（挂在经验条下方）
+func _fengliu_fanatic_update_hud() -> void :
+	if _fengliu_fanatic_hud == null or not is_instance_valid(_fengliu_fanatic_hud):
+		return
+	_fengliu_fanatic_hud.refresh(_players_ui)
+
 
 func _process(delta: float) -> void :
 	# 伤害表源同步：单独按较慢的节流计时（中途装上会生成构筑物的武器/道具也能补挂道具行）
@@ -143,6 +235,10 @@ func _process(delta: float) -> void :
 	if _fengliu_damage_meter_sync_timer >= FENGLIU_DAMAGE_METER_SYNC_INTERVAL:
 		_fengliu_damage_meter_sync_timer = 0.0
 		fengliu_sync_damage_meter_source()
+
+	_fengliu_fanatic_tick(delta)
+	_fengliu_fanatic_update_timer_label()
+	_fengliu_fanatic_update_hud()
 
 
 # 覆盖: 玩家生成时把盾的 +x / -x 信号接到飘字管理器（同原版 healed 的接法）
@@ -427,6 +523,10 @@ func on_gold_picked_up(gold: Node, player_index: int) -> void :
 
 # 扩展敌人死亡后
 func _on_enemy_died(enemy, args: Entity.DieArgs) -> void:
+	# 狂热：玩家击杀任意敌人 +1
+	if args.enemy_killed_by_player and not args.cleaning_up and not _cleaning_up:
+		_fengliu_fanatic_on_enemy_killed(args.killed_by_player_index)
+
 	# 燃烧击杀额外掉落材料
 	fengliu_burning_kill_extra_material(enemy, args)
 
@@ -618,6 +718,8 @@ func on_consumable_picked_up(consumable: Node, player_index: int) -> void :
 		return
 
 	 # 开箱加属性
+	# 拾取箱子积累狂热
+	_fengliu_fanatic_add(player_index, 3.0)
 	effects = RunData.get_player_effect(effect_fengliu_effect_box_stats, player_index)
 	if effects.size() > 0:
 		for effect in effects:
@@ -679,8 +781,20 @@ func fengliu_add_stat_fron_wave_intensity(effect: Array, player_index: int) -> v
 	RunData.get_player_effects(player_index)[effect[0]] += add_value
 
 
+# 通过敌众/精英波次时积累狂热
+func _on_WaveTimer_timeout() -> void:
+	if _is_horde_wave or _is_elite_wave:
+		for player_index in RunData.get_player_count():
+			_fengliu_fanatic_add(player_index, 20.0)
+			
+	._on_WaveTimer_timeout()
+
+
 # 扩展清理房间
 func clean_up_room():
+	# 传送到其他区域期间波次结束：先还原计时与画面
+	_fengliu_fanatic_abort_extra()
+
 	# 低血量效果：波末强制退出，撤销本波临时状态
 	_fengliu_reset_below_hp_effects()
 
@@ -1090,3 +1204,374 @@ func fengliu_grant_free_item_every_x_waves() -> void:
 			var item = ItemService.get_element(ItemService.items, item_id_hash)
 			if item != null and item is ItemData:
 				RunData.add_item(item, player_index)
+
+
+# ============================================================
+# 扩展：狂热满值传送门与额外计时
+# ============================================================
+
+
+# 初始化额外计时器并接管 HUD 计时文本
+func _fengliu_fanatic_init() -> void:
+	if _fengliu_fanatic_extra_timer != null and is_instance_valid(_fengliu_fanatic_extra_timer):
+		return
+
+	var timer := Timer.new()
+	timer.name = "FengliuFanaticExtraTimer"
+	timer.one_shot = true
+	timer.wait_time = FENGLIU_FANATIC_EXTRA_TIME
+	add_child(timer)
+	var _error = timer.connect("timeout", self, "_fengliu_fanatic_on_extra_timeout")
+	_fengliu_fanatic_extra_timer = timer
+
+	# 计时文本改由本脚本统一刷新，避免原版每帧覆盖
+	if _wave_timer_label != null and is_instance_valid(_wave_timer_label):
+		_wave_timer_label.set_process(false)
+		_fengliu_fanatic_timer_saved_color = _wave_timer_label.modulate
+
+
+# 固定来源积累狂热（击杀树木、拾取箱子、通过敌众/精英波次等）
+func _fengliu_fanatic_add(player_index: int, amount: float) -> void:
+	if amount <= 0.0 or _cleaning_up:
+		return
+	if player_index < 0 or player_index >= RunData.get_player_count():
+		return
+	if Utils.get_stat(fengliu_fanatic_hash, player_index) >= FENGLIU_FANATIC_MAX:
+		return
+
+	# 确保槽位存在（读一次会补默认值）
+	RunData.get_player_effect(fengliu_fanatic_hash, player_index)
+	RunData.add_stat(fengliu_fanatic_hash, amount, player_index)
+
+
+# 击杀敌人时按概率积累狂热
+func _fengliu_fanatic_on_enemy_killed(player_index: int) -> void:
+	if player_index < 0 or player_index >= RunData.get_player_count():
+		return
+	if Utils.get_stat(fengliu_fanatic_hash, player_index) >= FENGLIU_FANATIC_MAX:
+		return
+
+	# 击杀获取概率（百分比），未命中直接返回
+	var chance: float = clamp(Utils.get_stat(fengliu_fanatic_chance_hash, player_index), 0.0, 100.0)
+	if chance <= 0.0 or not Utils.get_chance_success(chance / 100.0):
+		return
+
+	_fengliu_fanatic_add(player_index, 1.0)
+
+
+# 节流轮询所有玩家的狂热是否满值
+func _fengliu_fanatic_tick(delta: float) -> void:
+	_fengliu_fanatic_check_accum += delta
+	if _fengliu_fanatic_check_accum < FENGLIU_FANATIC_CHECK_INTERVAL:
+		return
+
+	_fengliu_fanatic_check_accum = 0.0
+
+	if _cleaning_up or _fengliu_fanatic_extra_active:
+		return
+
+	if _fengliu_fanatic_portal != null and is_instance_valid(_fengliu_fanatic_portal):
+		return
+
+	for player_index in RunData.get_player_count():
+		if Utils.get_stat(fengliu_fanatic_hash, player_index) >= FENGLIU_FANATIC_MAX:
+			_fengliu_fanatic_spawn_portal(player_index)
+			return
+
+
+# 在随机位置生成传送门，并把该玩家的狂热清零
+func _fengliu_fanatic_spawn_portal(player_index: int) -> void:
+	var scene: PackedScene = load(FENGLIU_FANATIC_PORTAL_SCENE_PATH)
+	if scene == null:
+		return
+
+	var portal = scene.instance()
+	portal.owner_player_index = player_index
+	_gpe_container.add_child(portal)
+	portal.global_position = _fengliu_fanatic_pick_portal_position(player_index)
+	var _error = portal.connect("fengliu_portal_entered", self, "_fengliu_on_fanatic_portal_entered")
+	_fengliu_fanatic_portal = portal
+
+	_fengliu_fanatic_reset_stat(player_index)
+
+
+# 随机位置尽量避开玩家
+func _fengliu_fanatic_pick_portal_position(player_index: int) -> Vector2:
+	var player = _fengliu_fanatic_get_player(player_index)
+	for i in 12:
+		var pos: Vector2 = ZoneService.get_rand_pos()
+		if player == null or not is_instance_valid(player):
+			return pos
+
+		if pos.distance_to(player.global_position) >= 150.0:
+			return pos
+
+	return ZoneService.get_rand_pos()
+
+
+# 清零狂热（本体层 + 临时层 + 缓存）
+func _fengliu_fanatic_reset_stat(player_index: int) -> void:
+	var effects = RunData.get_player_effects(player_index)
+	effects[fengliu_fanatic_hash] = 0
+	RunData._are_player_stats_dirty[player_index] = true
+	TempStats.set_stat(fengliu_fanatic_hash, 0, player_index)
+	if LinkedStats.has_method("set_stat"):
+		LinkedStats.set_stat(fengliu_fanatic_hash, 0, player_index)
+	Utils.reset_stat_cache(player_index)
+
+
+# 玩家进入传送门：第一次开始 15 秒额外计时，再次进入则返回并关闭传送门
+func _fengliu_on_fanatic_portal_entered(player) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+
+	if _fengliu_fanatic_extra_active:
+		_fengliu_fanatic_finish_return()
+		return
+
+	if _fengliu_fanatic_zone_swapped:
+		_fengliu_fanatic_finish_return()
+		return
+
+	_fengliu_fanatic_start_extra_time(player)
+
+
+# 进入额外计时：暂停波次计时并换区域，玩家保持在传送门位置
+func _fengliu_fanatic_start_extra_time(player) -> void:
+	_fengliu_fanatic_extra_active = true
+	_fengliu_fanatic_owner_index = player.player_index
+
+	_fengliu_fanatic_saved_texture = _tile_map.tile_set.tile_get_texture(0)
+	_fengliu_fanatic_saved_outline = _tile_map.outline.modulate
+	_fengliu_fanatic_saved_gradient = _background.texture.gradient.colors[1]
+
+	# 暂停波次计时与刷怪判定
+	_wave_timer.paused = true
+	_wave_timer.set_physics_process(false)
+	if _wave_manager != null:
+		_wave_manager.set_physics_process(false)
+
+	# 换到另一个区域，并用原版 WaveManager 驱动该区域当前波次的刷怪
+	var extra_duration: float = max(1.0, Utils.get_stat(fengliu_fanatic_duration_hash, player.player_index))
+	var target_zone = _fengliu_fanatic_pick_zone()
+	if target_zone != null:
+		_fengliu_fanatic_apply_zone_visuals(target_zone)
+		_fengliu_fanatic_extra_timer.start(extra_duration)
+		_fengliu_fanatic_setup_extra_spawner(target_zone, extra_duration)
+		_fengliu_fanatic_zone_swapped = true
+	else:
+		_fengliu_fanatic_extra_timer.start(extra_duration)
+
+
+# 随机挑一个背景可用的其它区域（跳过整图背景区域，避免与拼贴地面冲突）
+func _fengliu_fanatic_pick_zone():
+	var candidates: Array = []
+	for zone in ZoneService.zones:
+		if zone == null or zone.my_id == RunData.current_zone:
+			continue
+
+		if _fengliu_fanatic_get_zone_background(zone) == null:
+			continue
+
+		candidates.append(zone)
+
+	if candidates.size() == 0:
+		return null
+	return Utils.get_rand_element(candidates)
+
+
+# 取该区域可用的拼贴背景（跳过整图背景）
+func _fengliu_fanatic_get_zone_background(zone):
+	if zone == null or zone.default_backgrounds == null:
+		return null
+
+	for bg in zone.default_backgrounds:
+		if bg == null:
+			continue
+
+		if bg.get("fengliu_whole_image") == true:
+			continue
+
+		if bg.get("tiles_sprite") == null:
+			continue
+
+		return bg
+	return null
+
+
+# 只替换地面贴图、描边与背景渐变，保持地图尺寸与墙体不变
+func _fengliu_fanatic_apply_zone_visuals(zone) -> void:
+	var bg = _fengliu_fanatic_get_zone_background(zone)
+	if bg == null:
+		return
+
+	_tile_map.tile_set.tile_set_texture(0, bg.get_tiles_sprite())
+	_tile_map.outline.modulate = bg.outline_color
+	_background.texture.gradient.colors[1] = ItemService.get_background_gradient_color()
+
+
+# 用原版 WaveManager 刷怪：取目标区域当前波次，按 1 秒额外计时折算 2 秒波次压缩到额外时长
+func _fengliu_fanatic_setup_extra_spawner(zone, extra_duration: float) -> void:
+	_fengliu_fanatic_clear_extra_spawner()
+
+	var wave_data = ZoneService.get_wave_data(zone.my_id, RunData.current_wave)
+	if wave_data == null:
+		return
+
+	var duration: float = max(1.0, wave_data.wave_duration)
+	var sample_end: float = min(duration, extra_duration * FENGLIU_FANATIC_ZONE_TIME_SCALE)
+	var time_scale: float = extra_duration / sample_end
+
+	# 复制一份刷怪表并压缩时间轴，避免改动原版区域资源
+	var wave_copy := WaveData.new()
+	wave_copy.wave_duration = int(extra_duration)
+	wave_copy.max_enemies = wave_data.max_enemies
+	wave_copy.spawn_holes = wave_data.spawn_holes
+	wave_copy.groups_data = _fengliu_fanatic_scale_groups(wave_data.groups_data, time_scale, sample_end)
+	wave_copy.conditional_groups_data = []
+
+	var zone_copy = zone.duplicate()
+	zone_copy.groups_data_in_all_waves = _fengliu_fanatic_scale_groups(zone.groups_data_in_all_waves, time_scale, sample_end)
+	# 精英/兽群在波次开始时已经生成，避免在传送区域重复注入
+	zone_copy.horde_groups = []
+
+	var manager = load("res://zones/wave_manager.gd").new()
+	manager.name = "FengliuFanaticExtraWaveManager"
+	add_child(manager)
+	var _error = manager.connect("group_spawn_timing_reached", _entity_spawner, "on_group_spawn_timing_reached")
+	manager.init(_fengliu_fanatic_extra_timer, zone_copy, wave_copy)
+	# 额外计时内不重复注入 boss/精英/兽群组（波次开始时已经处理）
+	var kept_groups: Array = []
+	for group in manager.current_wave_data.groups_data:
+		if group != null and not group.is_boss:
+			kept_groups.append(group)
+	manager.current_wave_data.groups_data = kept_groups
+	manager.set_physics_process(true)
+	_fengliu_fanatic_extra_manager = manager
+
+
+# 复制刷怪组并把 spawn_timing 压缩进额外计时，超出取样窗口的组丢弃
+func _fengliu_fanatic_scale_groups(groups: Array, time_scale: float, sample_end: float) -> Array:
+	var result: Array = []
+	if groups == null:
+		return result
+
+	for group in groups:
+		if group == null or group.is_boss:
+			continue
+
+		var timing: float = float(group.spawn_timing)
+		if timing > sample_end:
+			continue
+
+		var group_copy = group.duplicate()
+		group_copy.spawn_timing = timing * time_scale
+		result.append(group_copy)
+	return result
+
+
+# 释放额外计时的原版刷怪管理器
+func _fengliu_fanatic_clear_extra_spawner() -> void:
+	if _fengliu_fanatic_extra_manager != null and is_instance_valid(_fengliu_fanatic_extra_manager):
+		_fengliu_fanatic_extra_manager.set_physics_process(false)
+		_fengliu_fanatic_extra_manager.queue_free()
+		
+	_fengliu_fanatic_extra_manager = null
+
+
+# 额外计时结束：停止刷怪，但波次计时保持暂停、区域与传送门保留，直到再次进门返回
+func _fengliu_fanatic_on_extra_timeout() -> void:
+	_fengliu_fanatic_extra_active = false
+	if _fengliu_fanatic_extra_manager != null and is_instance_valid(_fengliu_fanatic_extra_manager):
+		_fengliu_fanatic_extra_manager.set_physics_process(false)
+
+	_fengliu_fanatic_extra_timer.stop()
+
+
+# 再次进入传送门：提前结束额外计时、还原区域并关闭传送门
+func _fengliu_fanatic_finish_return() -> void:
+	_fengliu_fanatic_extra_active = false
+	_fengliu_fanatic_clear_extra_spawner()
+	if _fengliu_fanatic_extra_timer != null:
+		_fengliu_fanatic_extra_timer.stop()
+
+	_wave_timer.paused = false
+	_wave_timer.set_physics_process(true)
+	if _wave_manager != null:
+		_wave_manager.set_physics_process(true)
+
+	_fengliu_fanatic_restore_zone_visuals()
+
+	if _fengliu_fanatic_portal != null and is_instance_valid(_fengliu_fanatic_portal):
+		_fengliu_fanatic_portal.queue_free()
+
+	_fengliu_fanatic_portal = null
+
+
+# 波次结束/玩家死亡时中止额外计时（波次本身已结束，不再恢复计时）
+func _fengliu_fanatic_abort_extra() -> void:
+	if _fengliu_fanatic_portal != null and is_instance_valid(_fengliu_fanatic_portal):
+		_fengliu_fanatic_portal.queue_free()
+	_fengliu_fanatic_portal = null
+
+	if not _fengliu_fanatic_extra_active and not _fengliu_fanatic_zone_swapped:
+		return
+
+	_fengliu_fanatic_extra_active = false
+	_fengliu_fanatic_clear_extra_spawner()
+	if _fengliu_fanatic_extra_timer != null:
+		_fengliu_fanatic_extra_timer.stop()
+
+	_fengliu_fanatic_restore_zone_visuals()
+
+
+# 恢复进入传送门之前的地面贴图、描边与背景渐变
+func _fengliu_fanatic_restore_zone_visuals() -> void:
+	if _fengliu_fanatic_saved_texture != null:
+		_tile_map.tile_set.tile_set_texture(0, _fengliu_fanatic_saved_texture)
+
+	_tile_map.outline.modulate = _fengliu_fanatic_saved_outline
+	_background.texture.gradient.colors[1] = _fengliu_fanatic_saved_gradient
+	_fengliu_fanatic_zone_swapped = false
+
+
+# 刷新 HUD 计时文本：额外计时用 “|” 分隔并与狂热条同色，暂停等待返回时保持同色
+func _fengliu_fanatic_update_timer_label() -> void:
+	if _wave_timer_label == null or not is_instance_valid(_wave_timer_label):
+		return
+
+	if _wave_timer == null:
+		return
+
+	var timer_text: String = str(int(ceil(_wave_timer.time_left)))
+	if _fengliu_fanatic_extra_active and _fengliu_fanatic_extra_timer != null:
+		var extra_text: String = str(int(ceil(_fengliu_fanatic_extra_timer.time_left)))
+		timer_text = "%s | %s" % [timer_text, extra_text]
+
+	if _wave_timer_label.text != timer_text:
+		_wave_timer_label.text = timer_text
+
+	if _fengliu_fanatic_extra_active or _fengliu_fanatic_zone_swapped:
+		_wave_timer_label.modulate = _fengliu_fanatic_get_timer_color()
+		_fengliu_fanatic_timer_tinted = true
+
+	elif _fengliu_fanatic_timer_tinted:
+		_wave_timer_label.modulate = _fengliu_fanatic_timer_saved_color
+		_fengliu_fanatic_timer_tinted = false
+
+
+# 额外计时颜色的取色与狂热条一致：优先用属性自带的 color_override，否则金色
+func _fengliu_fanatic_get_timer_color() -> Color:
+	var stat = ItemService.get_stat(fengliu_fanatic_hash)
+	if stat != null and stat.color_override != Color.black:
+		return stat.color_override
+		
+	return FENGLIU_FANATIC_TIMER_COLOR
+
+
+# 按玩家序号取玩家节点
+func _fengliu_fanatic_get_player(player_index: int):
+	if player_index < 0 or player_index >= _players.size():
+		return null
+
+	return _players[player_index]

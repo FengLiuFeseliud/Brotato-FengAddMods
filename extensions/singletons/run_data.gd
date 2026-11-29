@@ -43,6 +43,8 @@ const ALL_SECONDARY_STATS = [
 	"fengliu_overheal",
 	"fengliu_ignore_knockback_resistance",
 	"fengliu_freeze_chance",
+	"fengliu_fanatic_duration",
+	"fengliu_fanatic_chance",
 ]
 
 
@@ -93,6 +95,8 @@ const FENGLIU_EXTRA_SECONDARY_STAT_KEYS = [
 	"fengliu_overheal",
 	"fengliu_ignore_knockback_resistance",
 	"fengliu_freeze_chance",
+	"fengliu_fanatic_duration",
+	"fengliu_fanatic_chance",
 ]
 
 

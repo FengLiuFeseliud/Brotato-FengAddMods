@@ -47,7 +47,9 @@ const ALL_SECONDARY_STATS = [
 	"fengliu_puddle_size",
 	"fengliu_overheal",
 	"fengliu_ignore_knockback_resistance",
-	"fengliu_freeze_chance"
+	"fengliu_freeze_chance",
+	"fengliu_fanatic_duration",
+	"fengliu_fanatic_chance"
 ]
 
 

@@ -413,5 +413,11 @@ EFFECT_FENGLIU_WET_MECHANIC_NOTE,"[color=gray]Wet enemies cannot be ignited and 
 FIGHTER_JET_NAME,Fighter Jet,战斗机
 FIGHTER_JET_BEHAVIOUR_DESCRIPTION,"Takes off and hovers above the player, firing a long stream of bullets; melee weapons cannot lock on while airborne.",起飞后悬停在玩家头顶并连续发射长串子弹，空中时近战武器无法锁定。
 STAT_FENGLIU_FANATIC,Fanaticism,狂热
-INFO_POS_STAT_FENGLIU_FANATIC,{0} Fanaticism,{0} 狂热
-INFO_NEG_STAT_FENGLIU_FANATIC,{0} Fanaticism,{0} 狂热
+INFO_POS_STAT_FENGLIU_FANATIC,"{0} Fanaticism. Gain it by killing enemies or trees, picking up crates, or clearing a Horde or Elite wave. At 100 a portal spawns at a random position and Fanaticism is cleared; entering it switches the zone at random and spawns that zone's enemies (the first 2x Fanaticism Duration seconds of its spawn table, compressed into Fanaticism Duration). Enter the portal again to return to the original zone.","{0} 狂热。击杀敌人树木或拾取箱子、通关敌众或精英波次时获得，满100时在随机位置生成传送门并清空，进入后随机传送区域，按该区域当前波开头（狂热时长×2）秒的刷怪表压缩到「狂热时长」内刷出该区域敌人，再次进入传送门返回原区域。"
+INFO_NEG_STAT_FENGLIU_FANATIC,"{0} Fanaticism. Gain it by killing enemies or trees, picking up crates, or clearing a Horde or Elite wave. At 100 a portal spawns at a random position and Fanaticism is cleared; entering it switches the zone at random and spawns that zone's enemies (the first 2x Fanaticism Duration seconds of its spawn table, compressed into Fanaticism Duration). Enter the portal again to return to the original zone.","{0} 狂热。击杀敌人树木或拾取箱子、通关敌众或精英波次时获得，满100时在随机位置生成传送门并清空，进入后随机传送区域，按该区域当前波开头（狂热时长×2）秒的刷怪表压缩到「狂热时长」内刷出该区域敌人，再次进入传送门返回原区域。"
+FENGLIU_FANATIC_DURATION,Fanaticism Duration,狂热时长
+INFO_POS_FENGLIU_FANATIC_DURATION,{0} Fanaticism duration,{0} 狂热时长
+INFO_NEG_FENGLIU_FANATIC_DURATION,{0} Fanaticism duration,{0} 狂热时长
+FENGLIU_FANATIC_CHANCE,% Fanaticism on Kill Chance,%击杀获取狂热概率
+INFO_POS_FENGLIU_FANATIC_CHANCE,{0} chance to gain Fanaticism on kill,{0} 击杀敌人时获得狂热的概率
+INFO_NEG_FENGLIU_FANATIC_CHANCE,{0} chance to gain Fanaticism on kill,{0} 击杀敌人时获得狂热的概率

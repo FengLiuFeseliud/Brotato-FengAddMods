@@ -7,6 +7,7 @@ const DROP_OAK_ITEM = preload("res://mods-unpacked/FengLiu-FengAddMods/content_d
 var effect_fengliu_minecraft = Keys.generate_hash("fengliu_minecraft")
 var in_minecraft = false
 var fengliu_killed_by_player_index: int = - 1
+var fengliu_fanatic_hash: int = Keys.generate_hash("stat_fengliu_fanatic")
 
 
 # 扩展我的世界检测
@@ -38,6 +39,10 @@ func die(args: = Utils.default_die_args) -> void :
         fengliu_killed_by_player_index = args.killed_by_player_index
 
     .die(args)
+
+    # 玩家击杀树木积累狂热
+    if fengliu_killed_by_player_index >= 0 and Utils.get_stat(fengliu_fanatic_hash, fengliu_killed_by_player_index) < 100.0:
+        RunData.add_stat(fengliu_fanatic_hash, 3, fengliu_killed_by_player_index)
 
     # 非玩家击杀或未开启我的世界则不掉落
     if args.killed_by_player_index == -1 or not in_minecraft or self.get("drop_item") != null:
