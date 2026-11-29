@@ -6,12 +6,12 @@
 [resource]
 script = ExtResource( 1 )
 icon = ExtResource( 2 )
-health = 50
-health_increase_each_wave = 20.0
+health = 25
+health_increase_each_wave = 8.0
 speed = 150
 speed_randomization = 0
 damage = 2
-damage_increase_each_wave = 1.2
+damage_increase_each_wave = 0.8
 attack_cd = 20.0
 value = 8
 knockback_resistance = 0.5

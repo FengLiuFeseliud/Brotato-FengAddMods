@@ -909,7 +909,7 @@ func fengliu_stop_wet_particles() -> void:
 
 
 # R3：冰冻期间受到燃烧 → 不点燃，改为按燃烧跳伤链结算一次双倍该燃烧单跳伤害
-func apply_burning(burning_data: BurningData) -> void:
+func apply_burning(burning_data: BurningData, source: Node = null) -> void:
     if _fengliu_is_frozen:
         if burning_data != null and not dead and not _pending_die:
             # 冰冻中受到燃烧：播放冰冻音效（与首次冻结同 4 段）
@@ -929,7 +929,7 @@ func apply_burning(burning_data: BurningData) -> void:
     if _fengliu_is_wet:
         return
 
-    .apply_burning(burning_data)
+    .apply_burning(burning_data, source)
 
 
 # 与基类 apply_burning 同口径：优先攻击来源，其次沿用上次来源，最后随机

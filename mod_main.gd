@@ -35,11 +35,10 @@ const FENGLIU_LATE_EXTENSIONS := [
 ]
 
 
-# ModLoader 在安装 turret.gd 扩展后会 reload 它的全局子类。
-# 导出版里 BuilderTurret 等子类只有 .gdc（没有 .gd source），reload() 会用空源码
-# 重编译成 native base 为 Reference 的空脚本，典型表现是建造者炮台生成时闪退。
-# 办法：在 ModLoader 主安装之前给这些脚本各创建一个实例，让 reload() 直接返回
-# ERR_ALREADY_IN_USE，从而保留原脚本；_ready 再释放实例并做无源码刷新。
+# turret.gd 扩展在 _ready 通过 take_over_path 接管后，这些早已编译好的原版炮台
+# 子类（BuilderTurret 等）的 extends Turret 仍指向旧原版 Turret，不会回溯更新。
+# _ready 里改用 _fengliu_load_fresh_script 从 pck 无缓存重载，让 extends Turret
+# 重新解析到本 mod 的 turret.gd 扩展链。
 const FENGLIU_TURRET_CHILD_SCRIPTS := [
 	"res://entities/structures/turret/builder/builder_turret.gd",
 	"res://entities/structures/turret/flame/flame_turret.gd",
@@ -47,15 +46,11 @@ const FENGLIU_TURRET_CHILD_SCRIPTS := [
 	"res://entities/structures/turret/wandering_bot/wandering_bot.gd",
 ]
 
-var _fengliu_reload_guards := []
 var zone_event_service = null
 
 
 
 func _init():
-	# 必须在 ModLoader 主安装之前创建 reload 保护实例
-	_fengliu_create_reload_guards()
-
 	# 先排除 The-BossRush 对 item_parent_data 的扩展
 	_block_boss_rush_item_parent_data_extension()
 	add_translations()
@@ -63,30 +58,6 @@ func _init():
 	# 安装 extensions 目录下的全部覆盖脚本
 	ModLoaderLog.info("add extensions...", MOD_ID)
 	_install_extensions_from_dir(EXTENSIONS_DIR)
-
-
-# 给只有 .gdc 的炮台子类各创建一个实例，让 ModLoader 的 script.reload() 返回
-# ERR_ALREADY_IN_USE，而不是用空 source 重编译成 Reference 空脚本。
-func _fengliu_create_reload_guards() -> void:
-	for path in FENGLIU_TURRET_CHILD_SCRIPTS:
-		var script = load(path)
-		if script == null or not script.can_instance():
-			ModLoaderLog.warning("reload guard: cannot instance %s" % path, MOD_ID)
-			continue
-		var guard = script.new()
-		if guard == null:
-			ModLoaderLog.warning("reload guard: new() returned null for %s" % path, MOD_ID)
-			continue
-		_fengliu_reload_guards.append(guard)
-	ModLoaderLog.info("reload guards created: %d" % _fengliu_reload_guards.size(), MOD_ID)
-
-
-func _fengliu_free_reload_guards() -> void:
-	for guard in _fengliu_reload_guards:
-		if is_instance_valid(guard):
-			guard.free()
-	_fengliu_reload_guards.clear()
-	ModLoaderLog.info("reload guards released.", MOD_ID)
 
 
 # 强兼 The-BossRush
@@ -199,6 +170,7 @@ func add_translations() -> void:
 	# 注册简体中文与英文两份翻译
 	ModLoaderMod.add_translation(MOD_DIR + "translations/translations.zh_Hans_CN.translation")
 	ModLoaderMod.add_translation(MOD_DIR + "translations/translations.en.translation")
+
 
 func _ready()->void:
 	_install_late_extensions()
@@ -588,9 +560,9 @@ func _fengliu_register_effect_slot_keys() -> void:
 	ModLoaderLog.info("Registered effect slot keys, total=%d." % RunData.effect_keys_full_serialization.size(), MOD_ID)
 
 
-# ── ModLoader 子类重载兼容修复 ────────────────────────────────────────────────
-# reload 保护实例在 _init 中阻止 .gdc 炮台子类被重编译成 Reference；
-# 主安装结束后只对四个炮台子类做一次刷新，让它们继承最终的 turret.gd 扩展链。
+# ── 炮台子类重接线 ────────────────────────────────────────────────────────────
+# turret.gd 扩展在 _ready 接管后，已编译的原版炮台子类不会自动回溯继承；
+# 只对四个炮台子类做一次无源码刷新，让它们继承最终的 turret.gd 扩展链。
 var _fengliu_turret_refresh_done := false
 
 
@@ -598,8 +570,6 @@ func _fengliu_refresh_turret_children() -> void:
 	if _fengliu_turret_refresh_done:
 		return
 	_fengliu_turret_refresh_done = true
-
-	_fengliu_free_reload_guards()
 
 	if not is_instance_valid(ModLoaderStore):
 		ModLoaderLog.error("ModLoaderStore not ready, skip turret refresh.", MOD_ID)

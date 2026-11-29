@@ -291,8 +291,18 @@ func update_player_stats(reset_current_health: = false) -> void :
         fengliu_request_shield_hud_refresh()
 
 
+func enable_hurtbox() -> void:
+    if RunData.invulnerable or DebugService.invulnerable:
+        return
+
+    .enable_hurtbox()
+
+
 # 扩展受伤防护
 func take_damage(value: int, args: TakeDamageArgs) -> Array:
+    if (RunData.invulnerable or DebugService.invulnerable) and not (args.hitbox and args.hitbox.is_healing):
+        return [0, 0, false]
+
     # 受伤启动防护回复并加临时属性
     if _regen_hit_protection_timer != null and (_invincibility_timer.is_stopped() or args.bypass_invincibility):
         if _regen_hit_protection_timer.is_stopped():

@@ -21,6 +21,7 @@ const FENGLIU_LINE_SPACE_ENTITY_ITEMS = [
 	"res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/enemies/guihuo/guihuo_item.tres",
 	"res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/enemies/eraser/eraser_item.tres",
 	"res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/enemies/umbrella/umbrella_item.tres",
+	"res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/enemies/fighter_jet/fighter_jet_item.tres",
 	"res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/neutrals/trash_can/trash_can_item.tres",
 	"res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/enemies/train_station/train_station_item.tres",
 	"res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/enemies/rail_train/rail_train_car_item.tres",

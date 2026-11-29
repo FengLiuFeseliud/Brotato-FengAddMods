@@ -6,14 +6,14 @@
 [resource]
 script = ExtResource( 1 )
 icon = ExtResource( 2 )
-health = 10
-health_increase_each_wave = 2.0
-speed = 260
+health = 5
+health_increase_each_wave = 1.0
+speed = 250
 speed_randomization = 0
 damage = 2
 damage_increase_each_wave = 0.6
 attack_cd = 40.0
-value = 1
+value = 2
 knockback_resistance = 0.25
 gold_spread = 0
 can_drop_consumables = true

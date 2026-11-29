@@ -205,6 +205,9 @@ func _fengliu_spawn_slam_explosion(player, radius: float) -> void:
 		main_fallback.add_explosion(explosion)
 		explosion.start_explosion()
 
+	# 来自近战武器
+	explosion._hitbox.from = _fengliu_weapon
+
 	var main = Utils.get_scene_node()
 	var ground_layer = null
 	if main != null and ground_layer_name != "":

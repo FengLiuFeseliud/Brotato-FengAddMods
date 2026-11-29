@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=10 format=2]
+[gd_resource type="Resource" load_steps=12 format=2]
 
 [ext_resource path="res://zones/wave_data.gd" type="Script" id=1]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/zones/zone_line_space/010/hei/hei_group.tres" type="Resource" id=2]
@@ -12,10 +12,11 @@
 
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/zones/zone_line_space/010/eraser/eraser_group.tres" type="Resource" id=9]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/zones/zone_line_space/010/umbrella/umbrella_group.tres" type="Resource" id=10]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/zones/zone_line_space/fighter_jet/waves/fighter_jet_w010_group.tres" type="Resource" id=99]
 
 [resource]
 script = ExtResource( 1 )
 wave_duration = 60
 max_enemies = 100
-groups_data = [ ExtResource( 2 ), ExtResource( 3 ), ExtResource( 4 ), ExtResource( 5 ), ExtResource( 6 ), ExtResource( 7 ), ExtResource( 8 ), ExtResource( 9 ), ExtResource( 10 ) ]
+groups_data = [ ExtResource( 2 ), ExtResource( 3 ), ExtResource( 4 ), ExtResource( 5 ), ExtResource( 6 ), ExtResource( 7 ), ExtResource( 8 ), ExtResource( 9 ), ExtResource( 10 ), ExtResource( 99 ) ]
 conditional_groups_data = [  ]

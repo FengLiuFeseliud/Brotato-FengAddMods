@@ -48,4 +48,6 @@ func _force_stop() -> void:
 	if _force_stopped:
 		return
 	_force_stopped = true
+
+	spawn_evolution_puddle(global_position)
 	.stop()

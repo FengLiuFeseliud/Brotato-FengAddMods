@@ -96,8 +96,14 @@ func _on_TickTimer_timeout() -> void :
 func _damage_target(body: Node) -> void :
 	if damage <= 0:
 		return
+
+	# 调试无敌
+	if RunData.invulnerable:
+		return
+
 	if not is_instance_valid(body) or not body.has_method("take_damage"):
 		return
+		
 	if body.get("dead") == true:
 		return
 

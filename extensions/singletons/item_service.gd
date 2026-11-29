@@ -1553,12 +1553,11 @@ func _fengliu_hide_weapons_from_codex() -> void:
 		next_weapon.previous_upgrade = base_weapon
 
 
-# 图鉴 / 物品套组统一隐藏判定：由 ModItemData.hide_in_codex 标记（合成材料等）
+# 图鉴 / 物品套组统一隐藏判定：由 ModItemData.hide_in_codex 标记
 func fengliu_is_hidden_in_codex(item) -> bool:
 	if item == null:
 		return false
 
-	# 用 get() 兼容原版 ItemData（没有该属性时返回 null）
 	return item.get("hide_in_codex") == true
 
 
