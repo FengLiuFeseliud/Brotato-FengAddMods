@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=54 format=2]
+[gd_resource type="Resource" load_steps=51 format=2]
 
 [ext_resource path="res://zones/zone_data.gd" type="Script" id=1]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/zones/zone_line_space/resources/bg_line_space_icon.png" type="Texture" id=2]
@@ -24,9 +24,6 @@
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/zones/zone_line_space/020/wave_20.tres" type="Resource" id=22]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/zones/zone_line_space/backgrounds/line_space_background_data.tres" type="Resource" id=23]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/zones/zone_line_space/resources/line_space_shop_background.png" type="Texture" id=24]
-[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/zones/zone_line_space/consumables/item_box.png" type="Texture" id=25]
-[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/zones/zone_line_space/consumables/fruit.png" type="Texture" id=26]
-[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/zones/zone_line_space/consumables/legendary_item_box.png" type="Texture" id=27]
 [ext_resource path="res://entities/units/enemies/crash_zone/basic/tentacle/tentacle.tscn" type="PackedScene" id=28]
 [ext_resource path="res://entities/units/enemies/crash_zone/basic/lamprey/lamprey.tscn" type="PackedScene" id=29]
 [ext_resource path="res://entities/units/enemies/crash_zone/basic/slasher_egg/slasher_egg.tscn" type="PackedScene" id=30]
@@ -71,7 +68,4 @@ elites = [ ExtResource( 52 ), ExtResource( 53 ) ]
 endless_enemy_scenes = [ ExtResource( 28 ), ExtResource( 29 ), ExtResource( 30 ), ExtResource( 31 ), ExtResource( 32 ), ExtResource( 33 ), ExtResource( 34 ), ExtResource( 35 ), ExtResource( 36 ) ]
 endless_nightmare_enemy_scenes = [ ExtResource( 28 ), ExtResource( 29 ), ExtResource( 37 ), ExtResource( 38 ), ExtResource( 32 ), ExtResource( 33 ), ExtResource( 34 ), ExtResource( 39 ), ExtResource( 40 ), ExtResource( 41 ) ]
 default_backgrounds = [ ExtResource( 23 ) ]
-fruit_sprite = ExtResource( 26 )
-item_box_sprite = ExtResource( 25 )
-legendary_box_sprite = ExtResource( 27 )
 ui_background = ExtResource( 24 )

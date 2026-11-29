@@ -7,6 +7,7 @@ extends Reference
 const SPRITE_NAME = "FengliuWholeBackground"
 const EDGES_NAME = "FengliuEdgeDecor"
 const BACKDROP_NAME = "FengliuWhiteBackdrop"
+const OUTLINE_NAME = "Outline"
 const EDGES_SCRIPT = "res://mods-unpacked/FengLiu-FengAddMods/zones/zone_line_space/backgrounds/background_edges.gd"
 
 const LOG_ID = "FengAddMods"
@@ -65,6 +66,9 @@ static func apply(tilemap: TileMap, zone, area_cells: Rect2, cell_size: int) -> 
 	var zone_name: String = str(zone.name) if zone != null else "<null>"
 	var background = resolve_background(zone)
 
+	# 每次进区域先恢复原版 outline 位置，避免上一个整图区域留下的贴边位置影响别的区域
+	reset_outline(tilemap, cell_size)
+
 	if not is_enabled(background):
 		# 常驻诊断（每次进区域 1 行）：说明这次为什么没铺整图，便于排查「场地图没了」
 		ModLoaderLog.info("Whole background skipped: zone=%s background=%s" % [zone_name, str(background.name) if background != null else "<null>"], LOG_ID)
@@ -91,6 +95,9 @@ static func apply(tilemap: TileMap, zone, area_cells: Rect2, cell_size: int) -> 
 	var area_size: Vector2 = area_cells.size * cell_size
 	var texture_size: Vector2 = texture.get_size()
 
+	# 整图模式没有逐格拼贴的「内容边界」：把黑色撕边收到纸面边缘，去掉 64px 纯色空带
+	fit_outline(tilemap, area_cells, cell_size, 8.0)
+
 	# 等比 cover：取较大的缩放系数，短边不留空
 	var scale_factor: float = max(area_size.x / texture_size.x, area_size.y / texture_size.y)
 
@@ -100,10 +107,32 @@ static func apply(tilemap: TileMap, zone, area_cells: Rect2, cell_size: int) -> 
 
 	# 背景铺好后，在四边撒上点缀（节点挂 TileMap 下 ⇒ 在背景之上、单位之下）
 	apply_edges(tilemap, area_cells, cell_size)
-	apply_backdrop(tilemap, area_cells, cell_size)
+	apply_backdrop(tilemap, area_cells, cell_size, background.outline_color)
 
 	# 常驻诊断（每次进区域 1 行）：实际铺了什么图、什么尺寸、保留了多少拼贴格
 	ModLoaderLog.info("Whole background applied: zone=%s background=%s texture=%s size=%s sprite_scale=%s cells=%d" % [zone_name, str(background.name), str(texture.resource_path), str(texture_size), str(sprite.scale), tilemap.get_used_cells().size()], LOG_ID)
+
+
+static func reset_outline(tilemap: TileMap, cell_size: int) -> void:
+	# 原版 outline 以场地为基准向外扩 1 格；整图模式之外保持这个默认位置
+	if tilemap == null:
+		return
+	var outline = tilemap.get_node_or_null(OUTLINE_NAME)
+	if outline == null:
+		return
+	outline.rect_position = Vector2(-cell_size, -cell_size)
+
+
+static func fit_outline(tilemap: TileMap, area_cells: Rect2, cell_size: int, ring: float) -> void:
+	# 把九宫格撕边贴到纸面外沿：只留 ring 像素可见，避免 64px 纯色带
+	if tilemap == null:
+		return
+	var outline = tilemap.get_node_or_null(OUTLINE_NAME)
+	if outline == null:
+		return
+	var area_size: Vector2 = area_cells.size * cell_size
+	outline.rect_position = area_cells.position * cell_size - Vector2(ring, ring)
+	outline.rect_size = area_size + Vector2(ring, ring) * 2.0
 
 
 static func apply_edges(tilemap: TileMap, area_cells: Rect2, cell_size: int) -> void :
@@ -125,8 +154,8 @@ static func apply_edges(tilemap: TileMap, area_cells: Rect2, cell_size: int) -> 
 	ModLoaderLog.info("Edge strips applied: count=%d" % [edges.get_child_count()], LOG_ID)
 
 
-static func apply_backdrop(tilemap: TileMap, area_cells: Rect2, cell_size: int) -> void :
-	# 场地外显示浅灰（DCDCDC）：在 TileMap 之前插一块超大矩形，盖住镜头可见范围
+static func apply_backdrop(tilemap: TileMap, area_cells: Rect2, cell_size: int, color: Color = Color( 0.862745, 0.862745, 0.862745, 1 )) -> void :
+	# 场地外显示与边框/纸面一致的颜色：让 outline 与场外背景连成一片，避免一圈「割裂」的浅色带
 	if tilemap == null or tilemap.get_parent() == null:
 		return
 	var parent_node = tilemap.get_parent()
@@ -134,14 +163,15 @@ static func apply_backdrop(tilemap: TileMap, area_cells: Rect2, cell_size: int) 
 	if backdrop == null:
 		backdrop = ColorRect.new()
 		backdrop.name = BACKDROP_NAME
-		backdrop.color = Color( 0.862745, 0.862745, 0.862745, 1 )
+		backdrop.color = color
 		backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		parent_node.add_child(backdrop)
 		parent_node.move_child(backdrop, tilemap.get_index())
 	var arena_size: Vector2 = area_cells.size * cell_size
 	backdrop.rect_position = Vector2( - 3000, - 3000 )
 	backdrop.rect_size = arena_size + Vector2( 6000, 6000 )
-	ModLoaderLog.info("White backdrop applied: size=%s" % [str(backdrop.rect_size)], LOG_ID)
+	backdrop.color = Color(color.r, color.g, color.b, 1.0)
+	ModLoaderLog.info("Backdrop applied: color=%s size=%s" % [str(backdrop.color), str(backdrop.rect_size)], LOG_ID)
 
 
 static func clear_backdrop(tilemap: TileMap) -> void :
