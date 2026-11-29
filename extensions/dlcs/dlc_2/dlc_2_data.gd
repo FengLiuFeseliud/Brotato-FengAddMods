@@ -5,7 +5,7 @@ const FENGLIU_MECA_STAT_SET_ID := "fengliu"
 
 #  mod 属性机械属性分类
 var fengliu_meca_stats: Dictionary = {
-	"stat_fengliu_shield": MecaStatCategory.DEFENSE,
+	"stat_fengliu_shield": MecaStatCategory.DEFENSE
 }
 
 

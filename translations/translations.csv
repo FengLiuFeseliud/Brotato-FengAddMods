@@ -412,3 +412,6 @@ EFFECT_FENGLIU_FREEZE_MECHANIC_NOTE,"[color=gray]Freeze roots the enemy and tint
 EFFECT_FENGLIU_WET_MECHANIC_NOTE,"[color=gray]Wet enemies cannot be ignited and their burning is cancelled; when a wet enemy is frozen, freeze spreads to nearby wet enemies with your freeze chance[/color]","[color=gray]潮湿期间无法被点燃，且会取消已有的燃烧，潮湿目标被冰冻时，会按冰冻概率把冰冻传递给附近的潮湿敌人[/color]"
 FIGHTER_JET_NAME,Fighter Jet,战斗机
 FIGHTER_JET_BEHAVIOUR_DESCRIPTION,"Takes off and hovers above the player, firing a long stream of bullets; melee weapons cannot lock on while airborne.",起飞后悬停在玩家头顶并连续发射长串子弹，空中时近战武器无法锁定。
+STAT_FENGLIU_FANATIC,Fanaticism,狂热
+INFO_POS_STAT_FENGLIU_FANATIC,{0} Fanaticism,{0} 狂热
+INFO_NEG_STAT_FENGLIU_FANATIC,{0} Fanaticism,{0} 狂热

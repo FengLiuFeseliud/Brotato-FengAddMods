@@ -69,7 +69,8 @@ const ALL_ITEM_DEBUFF = [
 
 # 自定义属性
 const FENGLIU_EXTRA_PRIMARY_STAT_KEYS = [
-	"stat_fengliu_shield"
+	"stat_fengliu_shield",
+	"stat_fengliu_fanatic"
 ]
 
 
