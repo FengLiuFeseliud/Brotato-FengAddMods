@@ -423,3 +423,5 @@ INFO_POS_FENGLIU_FANATIC_CHANCE,{0} chance to gain Fanaticism on kill,{0} 击杀
 INFO_NEG_FENGLIU_FANATIC_CHANCE,{0} chance to gain Fanaticism on kill,{0} 击杀敌人时获得狂热的概率
 ITEM_GOLD_COIN,Gold Coin,金币
 ITEM_STAIRS,Stairs,台阶
+ITEM_OVERCLOCK,Overclock,超频
+GAIN_STAT_FENGLIU_FANATIC,% Fanaticism gain,%狂热的修改

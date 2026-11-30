@@ -1252,6 +1252,15 @@ func get_player_effect(key: int, player_index: int):
 	return .get_player_effect(key, player_index)
 
 
+func get_stat_gain(stat_hash: int, player_index: int) -> float:
+	var gain = .get_stat_gain(stat_hash, player_index)
+	var temp_gain = TempStats.fengliu_get_temp_gain(stat_hash, player_index)
+	if temp_gain == 0.0:
+		return gain
+
+	return gain + temp_gain / 100.0
+
+
 func handle_explode_effect(key: int, position: Vector2, player_index: int, use_second_args: = false) -> void :
 	var effects: Dictionary = get_player_effects(player_index)
 	# 槽位不存在时原版会越界，这里直接跳过

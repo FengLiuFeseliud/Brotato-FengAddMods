@@ -267,3 +267,23 @@ func remove_stat(stat_hsh: int, value: int, player_index: int) -> void :
 		return
 
 	_fengliu_apply_secondary_overlay(player_index, stat_hsh, -value)
+
+
+# 临时层登记的 gain_ 键
+func fengliu_get_temp_gain(stat_hash: int, player_index: int) -> float:
+	if player_index < 0 or player_index >= player_stats.size():
+		return 0.0
+
+	var stats: Dictionary = player_stats[player_index]
+	if not stats is Dictionary:
+		return 0.0
+
+	if not Keys.hash_to_string.has(stat_hash):
+		return 0.0
+
+	var gain_hash: int = Keys.generate_hash("gain_" + Keys.hash_to_string[stat_hash])
+	var temp_gain = stats.get(gain_hash, 0.0)
+	if not (temp_gain is int or temp_gain is float):
+		return 0.0
+
+	return float(temp_gain)
