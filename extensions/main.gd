@@ -23,6 +23,8 @@ const FENGLIU_FANATIC_CHECK_INTERVAL := 0.2
 const FENGLIU_FANATIC_TIMER_COLOR := Color( "ffd700" )
 # 狂热小条在经验条下方占用的高度
 const FENGLIU_FANATIC_HUD_SPACE := 7.0
+# 整图背景工具（线条空间）
+const FENGLIU_WHOLE_BACKGROUND = preload("res://mods-unpacked/FengLiu-FengAddMods/zones/zone_line_space/background_whole_image.gd")
 
 
 var _fengliu_damage_meter_sync_timer: float = 0.0
@@ -87,6 +89,9 @@ var _fengliu_fanatic_saved_gradient := Color.white
 var _fengliu_fanatic_extra_manager = null
 var _fengliu_fanatic_timer_saved_color := Color.white
 var _fengliu_fanatic_timer_tinted: bool = false
+var _fengliu_fanatic_whole_applied: bool = false
+var _fengliu_fanatic_origin_whole: bool = false
+var _fengliu_fanatic_saved_background = null
 
 
 func _ready() -> void :
@@ -1350,6 +1355,9 @@ func _fengliu_fanatic_start_extra_time(player) -> void:
 	_fengliu_fanatic_saved_texture = _tile_map.tile_set.tile_get_texture(0)
 	_fengliu_fanatic_saved_outline = _tile_map.outline.modulate
 	_fengliu_fanatic_saved_gradient = _background.texture.gradient.colors[1]
+	_fengliu_fanatic_saved_background = RunData.get_background()
+	_fengliu_fanatic_origin_whole = FENGLIU_WHOLE_BACKGROUND.get_zone_whole_background(ZoneService.current_zone) != null
+	_fengliu_fanatic_whole_applied = false
 
 	# 暂停波次计时与刷怪判定
 	_wave_timer.paused = true
@@ -1369,14 +1377,11 @@ func _fengliu_fanatic_start_extra_time(player) -> void:
 		_fengliu_fanatic_extra_timer.start(extra_duration)
 
 
-# 随机挑一个背景可用的其它区域（跳过整图背景区域，避免与拼贴地面冲突）
+# 随机挑一个其它区域：全部可选，包括线条空间与其它 mod 追加的区域
 func _fengliu_fanatic_pick_zone():
 	var candidates: Array = []
 	for zone in ZoneService.zones:
 		if zone == null or zone.my_id == RunData.current_zone:
-			continue
-
-		if _fengliu_fanatic_get_zone_background(zone) == null:
 			continue
 
 		candidates.append(zone)
@@ -1386,7 +1391,7 @@ func _fengliu_fanatic_pick_zone():
 	return Utils.get_rand_element(candidates)
 
 
-# 取该区域可用的拼贴背景（跳过整图背景）
+# 取该区域可用的背景：拼贴背景或整图背景都可以
 func _fengliu_fanatic_get_zone_background(zone):
 	if zone == null or zone.default_backgrounds == null:
 		return null
@@ -1396,44 +1401,73 @@ func _fengliu_fanatic_get_zone_background(zone):
 			continue
 
 		if bg.get("fengliu_whole_image") == true:
-			continue
+			return bg
 
-		if bg.get("tiles_sprite") == null:
-			continue
+		if bg.get("tiles_sprite") != null:
+			return bg
 
-		return bg
 	return null
 
 
-# 只替换地面贴图、描边与背景渐变，保持地图尺寸与墙体不变
+# 只替换地面贴图/整图、描边与背景渐变，保持地图尺寸与墙体不变
 func _fengliu_fanatic_apply_zone_visuals(zone) -> void:
 	var bg = _fengliu_fanatic_get_zone_background(zone)
 	if bg == null:
+		# 该区域没有可直接替换的背景数据时，只借用它的刷怪表，不改变当前画面
 		return
 
-	_tile_map.tile_set.tile_set_texture(0, bg.get_tiles_sprite())
+	if bg.get("fengliu_whole_image") == true:
+		# 整图背景区域：清掉拼贴格，改铺整张场地图
+		FENGLIU_WHOLE_BACKGROUND.apply(
+			_tile_map,
+			zone,
+			Rect2(0, 0, zone.width, zone.height),
+			Utils.TILE_SIZE
+		)
+		_fengliu_fanatic_whole_applied = true
+	else:
+		# 从整图区域切到拼贴区域时，先移除整图节点与底板，并按目标区域重新铺格
+		if _fengliu_fanatic_origin_whole:
+			FENGLIU_WHOLE_BACKGROUND.clear(_tile_map)
+			FENGLIU_WHOLE_BACKGROUND.clear_edges(_tile_map)
+			FENGLIU_WHOLE_BACKGROUND.clear_backdrop(_tile_map)
+			_tile_map.clear()
+			_tile_map.init(zone)
+
+		_tile_map.tile_set.tile_set_texture(0, bg.get_tiles_sprite())
+
 	_tile_map.outline.modulate = bg.outline_color
 	_background.texture.gradient.colors[1] = ItemService.get_background_gradient_color()
+	RunData.current_background = bg
 
 
 # 用原版 WaveManager 刷怪：取目标区域当前波次，按 1 秒额外计时折算 2 秒波次压缩到额外时长
 func _fengliu_fanatic_setup_extra_spawner(zone, extra_duration: float) -> void:
 	_fengliu_fanatic_clear_extra_spawner()
-
-	var wave_data = ZoneService.get_wave_data(zone.my_id, RunData.current_wave)
-	if wave_data == null:
+	if zone == null:
 		return
 
-	var duration: float = max(1.0, wave_data.wave_duration)
+	# 其它 mod 的区域可能没有当前波次数据：此时仍用它的通用刷怪组，避免空场
+	var wave_data = _fengliu_fanatic_get_zone_wave_data(zone)
+	var duration: float = extra_duration * FENGLIU_FANATIC_ZONE_TIME_SCALE
+	var wave_groups: Array = []
+	var max_enemies: int = 0
+	var spawn_holes: bool = false
+	if wave_data != null:
+		duration = max(1.0, wave_data.wave_duration)
+		wave_groups = wave_data.groups_data
+		max_enemies = int(wave_data.max_enemies)
+		spawn_holes = wave_data.spawn_holes
+
 	var sample_end: float = min(duration, extra_duration * FENGLIU_FANATIC_ZONE_TIME_SCALE)
 	var time_scale: float = extra_duration / sample_end
 
 	# 复制一份刷怪表并压缩时间轴，避免改动原版区域资源
 	var wave_copy := WaveData.new()
 	wave_copy.wave_duration = int(extra_duration)
-	wave_copy.max_enemies = wave_data.max_enemies
-	wave_copy.spawn_holes = wave_data.spawn_holes
-	wave_copy.groups_data = _fengliu_fanatic_scale_groups(wave_data.groups_data, time_scale, sample_end)
+	wave_copy.max_enemies = max_enemies
+	wave_copy.spawn_holes = spawn_holes
+	wave_copy.groups_data = _fengliu_fanatic_scale_groups(wave_groups, time_scale, sample_end)
 	wave_copy.conditional_groups_data = []
 
 	var zone_copy = zone.duplicate()
@@ -1454,6 +1488,17 @@ func _fengliu_fanatic_setup_extra_spawner(zone, extra_duration: float) -> void:
 	manager.current_wave_data.groups_data = kept_groups
 	manager.set_physics_process(true)
 	_fengliu_fanatic_extra_manager = manager
+
+
+# 取该区域当前波次数据；区域没有这一波（其它 mod 的短表）时返回 null
+func _fengliu_fanatic_get_zone_wave_data(zone):
+	if zone == null or zone.waves_data == null or RunData.current_wave < 1:
+		return null
+
+	if zone.waves_data.size() >= RunData.current_wave:
+		return ZoneService.get_wave_data(zone.my_id, RunData.current_wave)
+
+	return null
 
 
 # 复制刷怪组并把 spawn_timing 压缩进额外计时，超出取样窗口的组丢弃
@@ -1536,13 +1581,26 @@ func _fengliu_fanatic_abort_extra() -> void:
 	_fengliu_fanatic_restore_zone_visuals()
 
 
-# 恢复进入传送门之前的地面贴图、描边与背景渐变
+# 恢复进入传送门之前的地面、描边、背景渐变与背景引用
 func _fengliu_fanatic_restore_zone_visuals() -> void:
+	# 整图与拼贴互换时，必须按原区域重新铺一遍场地，再回写保存的贴图/描边
+	if _fengliu_fanatic_whole_applied or _fengliu_fanatic_origin_whole:
+		FENGLIU_WHOLE_BACKGROUND.clear(_tile_map)
+		FENGLIU_WHOLE_BACKGROUND.clear_edges(_tile_map)
+		FENGLIU_WHOLE_BACKGROUND.clear_backdrop(_tile_map)
+		_tile_map.clear()
+		_tile_map.init(ZoneService.current_zone)
+
+	if _fengliu_fanatic_saved_background != null:
+		RunData.current_background = _fengliu_fanatic_saved_background
+
 	if _fengliu_fanatic_saved_texture != null:
 		_tile_map.tile_set.tile_set_texture(0, _fengliu_fanatic_saved_texture)
 
 	_tile_map.outline.modulate = _fengliu_fanatic_saved_outline
 	_background.texture.gradient.colors[1] = _fengliu_fanatic_saved_gradient
+	_fengliu_fanatic_whole_applied = false
+	_fengliu_fanatic_origin_whole = false
 	_fengliu_fanatic_zone_swapped = false
 
 
