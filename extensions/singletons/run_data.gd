@@ -1,8 +1,13 @@
 extends "res://singletons/run_data.gd"
 
 
+
 # 回盾信号：任何来源要给玩家回盾时广播（value=回盾量，player_index=目标玩家）
 signal fengliu_shield_regen(value, player_index)
+
+
+# 狂热信号：任何来源要增加狂热时广播（value=增加量，player_index=目标玩家），由 main 统一结算
+signal fengliu_fanatic_add(value, player_index)
 
 
 # 武器套装效果脚本：只用于读取状态槽常量，不实例化

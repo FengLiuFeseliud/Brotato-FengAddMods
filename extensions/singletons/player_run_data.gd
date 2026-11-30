@@ -1,11 +1,12 @@
 extends "res://singletons/player_run_data.gd"
 
 
+
 # 基础盾值初始就有
 const FENGLIU_SHIELD_BASE: = 5
 # 狂热时长与击杀获取概率的基础值
 const FENGLIU_FANATIC_DURATION_BASE := 15
-const FENGLIU_FANATIC_CHANCE_BASE := 5.0
+const FENGLIU_FANATIC_CHANCE_BASE := 10.0
 
 var fengliu_shield_hash: int = Keys.generate_hash("stat_fengliu_shield")
 var fengliu_fanatic_duration_hash: int = Keys.generate_hash("fengliu_fanatic_duration")

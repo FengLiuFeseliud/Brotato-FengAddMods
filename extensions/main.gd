@@ -91,8 +91,8 @@ var _fengliu_fanatic_timer_tinted: bool = false
 
 func _ready() -> void :
 	fengliu_reserve_shield_space()
-	fengliu_reserve_fanatic_space()
 	_fengliu_init_shield_hud()
+	fengliu_reserve_fanatic_space()
 	_fengliu_init_fanatic_hud()
 	call_deferred("_fengliu_fanatic_init")
 
@@ -719,7 +719,7 @@ func on_consumable_picked_up(consumable: Node, player_index: int) -> void :
 
 	 # 开箱加属性
 	# 拾取箱子积累狂热
-	_fengliu_fanatic_add(player_index, 3.0)
+	RunData.emit_signal("fengliu_fanatic_add", 10.0, player_index)
 	effects = RunData.get_player_effect(effect_fengliu_effect_box_stats, player_index)
 	if effects.size() > 0:
 		for effect in effects:
@@ -785,8 +785,8 @@ func fengliu_add_stat_fron_wave_intensity(effect: Array, player_index: int) -> v
 func _on_WaveTimer_timeout() -> void:
 	if _is_horde_wave or _is_elite_wave:
 		for player_index in RunData.get_player_count():
-			_fengliu_fanatic_add(player_index, 20.0)
-			
+			RunData.emit_signal("fengliu_fanatic_add", 20.0, player_index)
+
 	._on_WaveTimer_timeout()
 
 
@@ -1229,6 +1229,15 @@ func _fengliu_fanatic_init() -> void:
 		_wave_timer_label.set_process(false)
 		_fengliu_fanatic_timer_saved_color = _wave_timer_label.modulate
 
+	# 统一入口：其它脚本通过 RunData.fengliu_fanatic_add 信号请求增加狂热
+	if not RunData.is_connected("fengliu_fanatic_add", self, "_fengliu_on_fanatic_add_requested"):
+		RunData.connect("fengliu_fanatic_add", self, "_fengliu_on_fanatic_add_requested")
+
+
+# 接收增加狂热信号并交给统一结算函数
+func _fengliu_on_fanatic_add_requested(value, player_index) -> void:
+	_fengliu_fanatic_add(int(player_index), float(value))
+
 
 # 固定来源积累狂热（击杀树木、拾取箱子、通过敌众/精英波次等）
 func _fengliu_fanatic_add(player_index: int, amount: float) -> void:
@@ -1239,8 +1248,6 @@ func _fengliu_fanatic_add(player_index: int, amount: float) -> void:
 	if Utils.get_stat(fengliu_fanatic_hash, player_index) >= FENGLIU_FANATIC_MAX:
 		return
 
-	# 确保槽位存在（读一次会补默认值）
-	RunData.get_player_effect(fengliu_fanatic_hash, player_index)
 	RunData.add_stat(fengliu_fanatic_hash, amount, player_index)
 
 
@@ -1256,7 +1263,8 @@ func _fengliu_fanatic_on_enemy_killed(player_index: int) -> void:
 	if chance <= 0.0 or not Utils.get_chance_success(chance / 100.0):
 		return
 
-	_fengliu_fanatic_add(player_index, 1.0)
+	# 命中后走统一信号入口
+	RunData.emit_signal("fengliu_fanatic_add", 1.0, player_index)
 
 
 # 节流轮询所有玩家的狂热是否满值
@@ -1279,7 +1287,7 @@ func _fengliu_fanatic_tick(delta: float) -> void:
 			return
 
 
-# 在随机位置生成传送门，并把该玩家的狂热清零
+# 在随机位置生成传送门，狂热保留到玩家返回后再清零
 func _fengliu_fanatic_spawn_portal(player_index: int) -> void:
 	var scene: PackedScene = load(FENGLIU_FANATIC_PORTAL_SCENE_PATH)
 	if scene == null:
@@ -1291,8 +1299,6 @@ func _fengliu_fanatic_spawn_portal(player_index: int) -> void:
 	portal.global_position = _fengliu_fanatic_pick_portal_position(player_index)
 	var _error = portal.connect("fengliu_portal_entered", self, "_fengliu_on_fanatic_portal_entered")
 	_fengliu_fanatic_portal = portal
-
-	_fengliu_fanatic_reset_stat(player_index)
 
 
 # 随机位置尽量避开玩家
@@ -1501,6 +1507,11 @@ func _fengliu_fanatic_finish_return() -> void:
 		_wave_manager.set_physics_process(true)
 
 	_fengliu_fanatic_restore_zone_visuals()
+
+	# 返回后狂热清零，传送门关闭
+	if _fengliu_fanatic_owner_index >= 0:
+		_fengliu_fanatic_reset_stat(_fengliu_fanatic_owner_index)
+	_fengliu_fanatic_owner_index = -1
 
 	if _fengliu_fanatic_portal != null and is_instance_valid(_fengliu_fanatic_portal):
 		_fengliu_fanatic_portal.queue_free()

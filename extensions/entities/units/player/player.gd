@@ -1,6 +1,7 @@
 extends "res://entities/units/player/player.gd"
 
 
+
 # 湿滑地面滑行
 const FENGLIU_SLIDE_ACCELERATION: float = 900.0
 const FENGLIU_SLIDE_FRICTION: float = 300.0

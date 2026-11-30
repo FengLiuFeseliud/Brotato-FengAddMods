@@ -1,7 +1,7 @@
 [gd_resource type="Resource" load_steps=3 format=2]
 
 [ext_resource path="res://items/upgrades/stat_data.gd" type="Script" id=1]
-[ext_resource path="res://items/all/00_base_game/gummy_berserker/gummy_berserker_icon.png" type="Texture" id=2]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/stats/fanatic_coin_icon.png" type="Texture" id=2]
 
 [resource]
 script = ExtResource( 1 )

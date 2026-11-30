@@ -1,19 +1,25 @@
 extends Control
 
 
-# 狂热值小条：贴着经验条下方（黑条底边），只显示进度不显示数值
+# 狂热值小条：沿用经验条的三张贴图，边框用图片区域裁切拼四条，黑框始终 1:1 的 5px
 
-const BAR_HEIGHT: = 7.0
-# 左右各内缩，避开经验条的圆角边框
-const BAR_SIDE_INSET: = 6.0
-# 向上压住经验条底边，消除接缝留白
-const BAR_OVERLAP: = 2.0
-const BAR_BG_COLOR: = Color(0, 0, 0, 0.55)
+const BAR_HEIGHT: = 23.0
+# 黑框外沿与经验条外沿对齐
+const BAR_SIDE_INSET: = 0.0
+# 顶部压住经验条底框的重叠量，含 2px 透明边，只让两条黑框并成一条
+const BAR_OVERLAP: = 8.0
+# 贴图最外保留区：2px 透明边 + 5px 黑框 + 1px 抗锯齿
+const BAR_PATCH: = 8
 const BAR_FILL_COLOR: = Color("ffd700")
 
 
 var _fanatic_hash: int = 0
 var _bars: Dictionary = {}
+
+
+# 根节点铺满屏幕，必须忽略鼠标，避免挡住升级界面等下层 UI
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 # 注入狂热属性哈希
@@ -39,60 +45,105 @@ func refresh(player_ui_list: Array) -> void:
 			_hide_bar(idx)
 			continue
 
-		var bar: ProgressBar = _bars.get(idx)
-		if bar == null:
-			bar = _create_bar()
+		var bar: Control = _bars.get(idx)
+		if bar == null or not is_instance_valid(bar):
+			bar = _create_bar(xp_bar)
 			_bars[idx] = bar
 
-		bar.rect_size = Vector2(
-			max(0.0, xp_size.x - BAR_SIDE_INSET * 2.0),
-			BAR_HEIGHT
-		)
-		# 贴着经验条底边（黑条），略向上压住边框消除接缝
+		var bar_width: float = max(0.0, xp_size.x - BAR_SIDE_INSET * 2.0)
+		bar.rect_size = Vector2(bar_width, BAR_HEIGHT)
+		# 顶边压住经验条底框，消除接缝
 		bar.rect_global_position = xp_bar.rect_global_position + Vector2(
 			BAR_SIDE_INSET,
 			xp_size.y - BAR_OVERLAP
 		)
-		bar.value = clamp(
+
+		_layout_bar(bar, bar_width, BAR_HEIGHT)
+		var ratio: float = clamp(
 			float(Utils.get_stat(_fanatic_hash, idx)),
 			0.0,
 			100.0
-		)
-		_set_fill_color(bar)
+		) / 100.0
+		_set_fill_width(bar, bar_width, ratio)
 		bar.show()
 
 
-# 创建一条不带文字的小进度条
-func _create_bar() -> ProgressBar:
-	var bar: = ProgressBar.new()
+# 用经验条的三张贴图生成：底、填充、四条边框
+func _create_bar(xp_bar: TextureProgress) -> Control:
+	var bar: = Control.new()
 	bar.name = "FengliuFanaticBar"
-	bar.max_value = 100.0
-	bar.step = 1.0
-	bar.percent_visible = false
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var background: = StyleBoxFlat.new()
-	background.bg_color = BAR_BG_COLOR
-	bar.add_stylebox_override("bg", background)
+	var bg: = TextureRect.new()
+	bg.name = "Bg"
+	bg.texture = xp_bar.texture_under
+	bg.expand = true
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(bg)
 
-	var fill: = StyleBoxFlat.new()
-	fill.bg_color = BAR_FILL_COLOR
-	bar.add_stylebox_override("fg", fill)
+	var fill: = TextureRect.new()
+	fill.name = "Fill"
+	fill.texture = xp_bar.texture_progress
+	fill.expand = true
+	fill.stretch_mode = TextureRect.STRETCH_SCALE
+	fill.modulate = BAR_FILL_COLOR
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(fill)
+
+	_add_frame_part(bar, "FrameTop", xp_bar.texture_over, Rect2(0, 0, 320, BAR_PATCH))
+	_add_frame_part(bar, "FrameBottom", xp_bar.texture_over, Rect2(0, 48 - BAR_PATCH, 320, BAR_PATCH))
+	_add_frame_part(bar, "FrameLeft", xp_bar.texture_over, Rect2(0, BAR_PATCH, BAR_PATCH, 48 - BAR_PATCH * 2))
+	_add_frame_part(bar, "FrameRight", xp_bar.texture_over, Rect2(320 - BAR_PATCH, BAR_PATCH, BAR_PATCH, 48 - BAR_PATCH * 2))
 
 	add_child(bar)
 	return bar
 
 
-# 填充色跟随狂热属性颜色，未配置时用金色
-func _set_fill_color(bar: ProgressBar) -> void:
-	var stat = ItemService.get_stat(_fanatic_hash)
-	var color: Color = BAR_FILL_COLOR
-	if stat != null and stat.color_override != Color.black:
-		color = stat.color_override
+func _add_frame_part(bar: Control, part_name: String, texture: Texture, region: Rect2) -> void:
+	var atlas: = AtlasTexture.new()
+	atlas.atlas = texture
+	atlas.region = region
 
-	var fill = bar.get_stylebox("fg")
-	if fill is StyleBoxFlat and fill.bg_color != color:
-		fill.bg_color = color
+	var part: = TextureRect.new()
+	part.name = part_name
+	part.texture = atlas
+	part.expand = true
+	part.stretch_mode = TextureRect.STRETCH_SCALE
+	part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(part)
+
+
+# 边框四条贴边铺，中间留给填充
+func _layout_bar(bar: Control, width: float, height: float) -> void:
+	var bg: TextureRect = bar.get_node("Bg")
+	bg.rect_position = Vector2.ZERO
+	bg.rect_size = Vector2(width, height)
+
+	var top: TextureRect = bar.get_node("FrameTop")
+	top.rect_position = Vector2.ZERO
+	top.rect_size = Vector2(width, BAR_PATCH)
+
+	var bottom: TextureRect = bar.get_node("FrameBottom")
+	bottom.rect_position = Vector2(0, height - BAR_PATCH)
+	bottom.rect_size = Vector2(width, BAR_PATCH)
+
+	var left: TextureRect = bar.get_node("FrameLeft")
+	left.rect_position = Vector2(0, BAR_PATCH)
+	left.rect_size = Vector2(BAR_PATCH, max(0.0, height - BAR_PATCH * 2.0))
+
+	var right: TextureRect = bar.get_node("FrameRight")
+	right.rect_position = Vector2(width - BAR_PATCH, BAR_PATCH)
+	right.rect_size = Vector2(BAR_PATCH, max(0.0, height - BAR_PATCH * 2.0))
+
+
+func _set_fill_width(bar: Control, width: float, ratio: float) -> void:
+	var fill: TextureRect = bar.get_node("Fill")
+	fill.rect_position = Vector2(BAR_PATCH, BAR_PATCH)
+	fill.rect_size = Vector2(
+		max(0.0, (width - BAR_PATCH * 2.0) * ratio),
+		max(1.0, BAR_HEIGHT - BAR_PATCH * 2.0)
+	)
 
 
 func _hide_bar(player_index: int) -> void:

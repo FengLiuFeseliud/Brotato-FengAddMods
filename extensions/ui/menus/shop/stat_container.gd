@@ -5,37 +5,34 @@ const FENGLIU_FANATIC_KEY = "STAT_FENGLIU_FANATIC"
 const FENGLIU_FANATIC_BAR_MAX = 100.0
 const FENGLIU_FANATIC_BAR_COLOR = Color( "ffd700" )
 
-var _fengliu_fanatic_bar_style: StyleBoxFlat = null
+var _fengliu_fanatic_player_index: int = 0
 
 
-# 属性行刷新后，为狂热补一条 0~100 的进度条
-func update_player_stat(player_index: int) -> void:
+# 只有狂热行显示进化条容器里的单条：隐藏左条与刻度，右条铺满
+func update_player_stat(player_index: int) -> void :
+	_fengliu_fanatic_player_index = player_index
 	.update_player_stat(player_index)
 	if key == FENGLIU_FANATIC_KEY:
-		_fengliu_update_fanatic_bar(player_index)
+		call_deferred("_fengliu_fanatic_apply_bar")
 
 
-# 复用进化的双条容器，只保留右侧条并拉伸为整行
-func _fengliu_update_fanatic_bar(player_index: int) -> void:
-	if not is_instance_valid(_bar_right) or not is_instance_valid(_bar_left):
+func _fengliu_fanatic_apply_bar() -> void :
+	if not is_inside_tree():
+		return
+	if key != FENGLIU_FANATIC_KEY:
+		return
+	if not is_instance_valid(_dual_container) or not is_instance_valid(_bar_left) or not is_instance_valid(_bar_right):
+		return
+	if _fengliu_fanatic_player_index < 0 or _fengliu_fanatic_player_index >= RunData.players_data.size():
 		return
 
-	# 左条与中间刻度只服务进化，这里隐藏
+	var value: float = clamp( float( Utils.get_stat( key_hash, _fengliu_fanatic_player_index ) ), 0.0, FENGLIU_FANATIC_BAR_MAX )
+
+	_dual_container.visible = true
 	_bar_left.visible = false
-	var notch := get_node_or_null("VBoxContainer/dual_container/vbox_container/TextureRect")
+	var notch = get_node_or_null("VBoxContainer/dual_container/vbox_container/TextureRect")
 	if notch != null:
 		notch.visible = false
-
-	# 数值限制在 0~100，避免越界
-	var fanatic_value: float = clamp( float( Utils.get_stat( key_hash, player_index ) ), 0.0, FENGLIU_FANATIC_BAR_MAX )
-	_dual_container.visible = true
 	_bar_right.max_value = FENGLIU_FANATIC_BAR_MAX
-	_bar_right.value = fanatic_value
-	_bar_right.modulate = Color.white
-
-	# 进度条颜色沿用属性颜色，未配置时用金色
-	if _fengliu_fanatic_bar_style == null:
-		_fengliu_fanatic_bar_style = StyleBoxFlat.new()
-		_bar_right.add_stylebox_override("fg", _fengliu_fanatic_bar_style)
-	var bar_color: Color = color_override if color_override != Color.black else FENGLIU_FANATIC_BAR_COLOR
-	_fengliu_fanatic_bar_style.bg_color = bar_color
+	_bar_right.value = value
+	_bar_right.modulate = color_override if color_override != Color.black else FENGLIU_FANATIC_BAR_COLOR
