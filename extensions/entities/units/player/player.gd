@@ -13,6 +13,7 @@ const FENGLIU_MAX_SHIELD_DAMAGE_REDUCTION: int = 99
 var _fengliu_slippery_sources: Array = []
 var _fengliu_slide_velocity: Vector2 = Vector2.ZERO
 var _fengliu_was_on_slippery: bool = false
+var _fengliu_temp_gains_suspended: bool = false
 
 
 var effect_fengliu_consumable_stats = Keys.generate_hash("fengliu_consumable_stats")
@@ -1041,6 +1042,10 @@ func check_not_moving_stats(movement: Vector2) -> void :
     if dead:
         return
 
+    # 狂热额外计时期间暂停「静止时」临时属性
+    if _fengliu_temp_gains_suspended:
+        return
+
     .check_not_moving_stats(movement) 
     # 静止且满足条件则启动爆炸计时
     if not (movement.x == 0 and movement.y == 0) or _not_moving_explosion_timer == null or not _can_not_moving_explosio:
@@ -1050,9 +1055,52 @@ func check_not_moving_stats(movement: Vector2) -> void :
         _not_moving_explosion_timer.start()
 
 
+# 狂热额外计时开始后暂停停掉每秒结算，并移除移动/静止临时属性
+func fengliu_suspend_temp_gains() -> void:
+    _fengliu_temp_gains_suspended = true
+
+    if _one_second_timer != null:
+        _one_second_timer.paused = true
+
+    _fengliu_remove_movement_temp_stats()
+
+
+# 狂热结束返回后恢复每秒结算移动/静止属性由下一帧检测自动重新施加
+func fengliu_resume_temp_gains() -> void:
+    _fengliu_temp_gains_suspended = false
+
+    if _one_second_timer != null:
+        _one_second_timer.paused = false
+
+
+# 移除当前生效的移动/静止临时属性，并复位标记
+func _fengliu_remove_movement_temp_stats() -> void:
+    if moving_bonuses_applied:
+        moving_bonuses_applied = false
+        _moving_timer.stop()
+
+        for temp_stat in RunData.get_player_effect(Keys.temp_stats_while_moving_hash, player_index):
+            if temp_stat[0] != Keys.percent_materials_hash:
+                TempStats.remove_stat(temp_stat[0], temp_stat[1], player_index)
+
+    if not_moving_bonuses_applied:
+        not_moving_bonuses_applied = false
+        _not_moving_timer.stop()
+
+        for temp_stat in RunData.get_player_effect(Keys.temp_stats_while_not_moving_hash, player_index):
+            if temp_stat[0] != Keys.percent_materials_hash:
+                TempStats.remove_stat(temp_stat[0], temp_stat[1], player_index)
+
+    LinkedStats.reset_player(player_index)
+
+
 # 扩展移动检测
 func check_moving_stats(movement: Vector2) -> void :
     if dead:
+        return
+
+    # 狂热额外计时期间暂停移动时属性
+    if _fengliu_temp_gains_suspended:
         return
 
     .check_moving_stats(movement)

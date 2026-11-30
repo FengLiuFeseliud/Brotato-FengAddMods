@@ -1538,6 +1538,11 @@ func _fengliu_fanatic_on_extra_timeout() -> void:
 
 	_fengliu_fanatic_extra_timer.stop()
 
+	# 额外计时归零、波次仍暂停时，停掉「每 X 秒」「移动/静止时」两类临时属性
+	for live_player in _get_shuffled_live_players():
+		if live_player.has_method("fengliu_suspend_temp_gains"):
+			live_player.fengliu_suspend_temp_gains()
+
 
 # 再次进入传送门：提前结束额外计时、还原区域并关闭传送门
 func _fengliu_fanatic_finish_return() -> void:
@@ -1550,6 +1555,11 @@ func _fengliu_fanatic_finish_return() -> void:
 	_wave_timer.set_physics_process(true)
 	if _wave_manager != null:
 		_wave_manager.set_physics_process(true)
+
+	# 恢复「每 X 秒」「移动/静止时」两类临时属性
+	for live_player in _get_shuffled_live_players():
+		if live_player.has_method("fengliu_resume_temp_gains"):
+			live_player.fengliu_resume_temp_gains()
 
 	_fengliu_fanatic_restore_zone_visuals()
 
