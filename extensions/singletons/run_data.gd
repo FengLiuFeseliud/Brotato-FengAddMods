@@ -263,6 +263,9 @@ var all_secondary_stats_hashs = []
 var all_secondary_abs_debuff_stats_hashs = []
 var all_item_debuff_hashs = []
 var _fengliu_extra_stat_hashs: Array = []
+# 狂热传送期间暂存的原始区域与背景，供存档与波末还原来用
+var fengliu_fanatic_run_zone: int = -1
+var fengliu_fanatic_run_background: String = ""
 var _wave_total_hp_to_durations = [1.0, 1.0, 1.0]
 
 
@@ -1989,3 +1992,11 @@ func _add_mutation_to_tumor(copied_effect: Effect, player_index: int, dlc_data) 
 
 	return ._add_mutation_to_tumor(copied_effect, player_index, dlc_data)
 
+
+# 覆盖：狂热传送期间存档仍写进入传送门前的区域与背景
+func get_state() -> Dictionary:
+	var state: Dictionary = .get_state()
+	if fengliu_fanatic_run_zone >= 0:
+		state["current_zone"] = fengliu_fanatic_run_zone
+		state["current_background"] = fengliu_fanatic_run_background
+	return state

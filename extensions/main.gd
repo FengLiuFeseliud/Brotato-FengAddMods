@@ -796,9 +796,22 @@ func _on_WaveTimer_timeout() -> void:
 	._on_WaveTimer_timeout()
 
 
+
+# 波末/存档前把运行时的区域还原为进入传送门前的区域
+func _fengliu_fanatic_restore_run_zone_state() -> void:
+	if RunData.fengliu_fanatic_run_zone < 0:
+		return
+
+	RunData.current_zone = RunData.fengliu_fanatic_run_zone
+	RunData.current_background = RunData.fengliu_fanatic_run_background
+	RunData.fengliu_fanatic_run_zone = -1
+	RunData.fengliu_fanatic_run_background = ""
+
+
 # 扩展清理房间
 func clean_up_room():
-	# 传送到其他区域期间波次结束：先还原计时与画面
+	# 传送到其他区域期间波次结束先还原区域，再还原计时与画面
+	_fengliu_fanatic_restore_run_zone_state()
 	_fengliu_fanatic_abort_extra()
 
 	# 低血量效果：波末强制退出，撤销本波临时状态
@@ -1374,9 +1387,12 @@ func _fengliu_fanatic_start_extra_time(player) -> void:
 	_fengliu_fanatic_saved_outline = _tile_map.outline.modulate
 	_fengliu_fanatic_saved_gradient = _background.texture.gradient.colors[1]
 	_fengliu_fanatic_saved_background = RunData.get_background()
-	_fengliu_fanatic_saved_zone = ZoneService.get_zone_data(RunData.current_zone)
+	_fengliu_fanatic_saved_zone = ZoneService.current_zone.duplicate()
 	_fengliu_fanatic_origin_whole = FENGLIU_WHOLE_BACKGROUND.get_zone_whole_background(ZoneService.current_zone) != null
 	_fengliu_fanatic_whole_applied = false
+
+	RunData.fengliu_fanatic_run_zone = RunData.current_zone
+	RunData.fengliu_fanatic_run_background = RunData.current_background
 
 	# 暂停波次计时与刷怪判定
 	_wave_timer.paused = true
@@ -1428,29 +1444,60 @@ func _fengliu_fanatic_get_zone_background(zone):
 	return null
 
 
-# 只替换地面贴图/整图、描边与背景渐变，保持地图尺寸与墙体不变
-# 按原版开局切换区域先切 ZoneService/RunData 背景，再走 _tile_map.init（内含整图判定与 EyeCare）
+# 按原版换区切换 RunData.current_zone + reset_background，再按尺寸重建地面、墙壁与相机
 func _fengliu_fanatic_apply_zone_visuals(zone) -> void:
 	if zone == null:
 		return
 
-	var bg = _fengliu_fanatic_get_zone_background(zone)
+	var sized_zone = _fengliu_fanatic_get_sized_zone(zone)
+	RunData.current_zone = sized_zone.my_id
+	RunData.reset_background()
+	var bg = RunData.get_background()
+	ZoneService.set_current_zone(sized_zone)
 	if bg == null:
-		# 该区域没有可用背景数据时，只切刷怪所属区域，不改画面
-		ZoneService.set_current_zone(zone)
 		return
-
-	ZoneService.set_current_zone(zone)
-	RunData.current_background = bg
 
 	var tiles: Texture = bg.get("tiles_sprite")
 	if tiles != null:
 		_tile_map.tile_set.tile_set_texture(0, tiles)
 
-	_tile_map.init(zone)
+	_tile_map.init(sized_zone)
+	_fengliu_fanatic_clear_tile_map_limits()
+	_tile_map_limits.init(sized_zone)
 	_tile_map.outline.modulate = bg.outline_color
 	_background.texture.gradient.colors[1] = ItemService.get_background_gradient_color()
+	_fengliu_fanatic_refresh_camera_bounds()
 	_fengliu_fanatic_whole_applied = bg.get("fengliu_whole_image") == true
+
+
+func _fengliu_fanatic_get_sized_zone(zone):
+	var zone_copy = zone.duplicate()
+	var map_size_coef: float = 1.0 + (RunData.sum_all_player_effects(Keys.map_size_hash) / 100.0)
+	zone_copy.width = max(MIN_MAP_SIZE, int(zone_copy.width * map_size_coef))
+	zone_copy.height = max(MIN_MAP_SIZE, int(zone_copy.height * map_size_coef))
+	return zone_copy
+
+
+# 原版 limits.init 只追加墙壁，重复切区前先清掉旧碰撞体
+func _fengliu_fanatic_clear_tile_map_limits() -> void:
+	if _tile_map_limits == null or not is_instance_valid(_tile_map_limits):
+		return
+
+	for child in _tile_map_limits.get_children():
+		if child is CollisionShape2D:
+			_tile_map_limits.remove_child(child)
+			child.queue_free()
+
+
+# 区域尺寸变化后同步相机可移动边界
+func _fengliu_fanatic_refresh_camera_bounds() -> void:
+	if _camera == null or not is_instance_valid(_camera):
+		return
+
+	var max_bounds = ZoneService.get_current_zone_rect().grow_individual(EDGE_SIZE, EDGE_SIZE * 2, EDGE_SIZE, EDGE_SIZE)
+	_camera.init(max_bounds, float(EDGE_SIZE))
+	ZoneService.current_zone_max_camera_rect = _camera.get_max_camera_bounds()
+
 
 func _fengliu_fanatic_setup_extra_spawner(zone, extra_duration: float) -> void:
 	_fengliu_fanatic_clear_extra_spawner()
@@ -1584,6 +1631,8 @@ func _fengliu_fanatic_finish_return() -> void:
 			live_player.fengliu_resume_temp_gains()
 
 	_fengliu_fanatic_restore_zone_visuals()
+	RunData.fengliu_fanatic_run_zone = -1
+	RunData.fengliu_fanatic_run_background = ""
 
 	# 返回后狂热清零，传送门关闭
 	if _fengliu_fanatic_owner_index >= 0:
@@ -1611,27 +1660,32 @@ func _fengliu_fanatic_abort_extra() -> void:
 		_fengliu_fanatic_extra_timer.stop()
 
 	_fengliu_fanatic_restore_zone_visuals()
+	RunData.fengliu_fanatic_run_zone = -1
+	RunData.fengliu_fanatic_run_background = ""
 
 
-# 按原版开局恢复进入传送门前的区域回切 ZoneService/RunData 背景后重新 init
+# 按原版换区恢复回写 RunData.current_zone 与保存的背景，再重建地面、墙壁与相机
 func _fengliu_fanatic_restore_zone_visuals() -> void:
 	var zone = _fengliu_fanatic_saved_zone
 	if zone == null:
-		zone = ZoneService.get_zone_data(RunData.current_zone)
+		zone = ZoneService.get_zone_data(RunData.current_zone).duplicate()
 
-	ZoneService.set_current_zone(zone)
+	RunData.current_zone = zone.my_id
 	if _fengliu_fanatic_saved_background != null:
 		RunData.current_background = _fengliu_fanatic_saved_background
+	ZoneService.set_current_zone(zone)
 	if _fengliu_fanatic_saved_texture != null:
 		_tile_map.tile_set.tile_set_texture(0, _fengliu_fanatic_saved_texture)
 
 	_tile_map.init(zone)
+	_fengliu_fanatic_clear_tile_map_limits()
+	_tile_map_limits.init(zone)
 	_tile_map.outline.modulate = _fengliu_fanatic_saved_outline
 	_background.texture.gradient.colors[1] = _fengliu_fanatic_saved_gradient
+	_fengliu_fanatic_refresh_camera_bounds()
 	_fengliu_fanatic_whole_applied = false
 	_fengliu_fanatic_origin_whole = false
 	_fengliu_fanatic_zone_swapped = false
-
 
 # 刷新 HUD 计时文本：额外计时用 “|” 分隔并与狂热条同色，暂停等待返回时保持同色
 func _fengliu_fanatic_update_timer_label() -> void:
