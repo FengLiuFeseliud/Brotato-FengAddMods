@@ -1283,6 +1283,10 @@ func _fengliu_fanatic_tick(delta: float) -> void:
 	if _cleaning_up or _fengliu_fanatic_extra_active:
 		return
 
+	# 波次已结束（计时归零）时不再生成传送门，等下一波再出现，避免与结算流程冲突
+	if _fengliu_fanatic_wave_ending():
+		return
+
 	if _fengliu_fanatic_portal != null and is_instance_valid(_fengliu_fanatic_portal):
 		return
 
@@ -1336,6 +1340,10 @@ func _fengliu_on_fanatic_portal_entered(player) -> void:
 	if player == null or not is_instance_valid(player):
 		return
 
+	# 波次结算期间禁止进入：此时暂停/换区会与结算、切场景互相打断
+	if _fengliu_fanatic_wave_ending():
+		return
+
 	if _fengliu_fanatic_extra_active:
 		_fengliu_fanatic_finish_return()
 		return
@@ -1345,6 +1353,15 @@ func _fengliu_on_fanatic_portal_entered(player) -> void:
 		return
 
 	_fengliu_fanatic_start_extra_time(player)
+
+
+# 波次是否已结束（计时归零或正在清理）
+func _fengliu_fanatic_wave_ending() -> bool:
+	if _cleaning_up:
+		return true
+	if _wave_timer == null:
+		return true
+	return _wave_timer.time_left <= 0.0
 
 
 # 进入额外计时：暂停波次计时并换区域，玩家保持在传送门位置
@@ -1417,7 +1434,7 @@ func _fengliu_fanatic_apply_zone_visuals(zone) -> void:
 		return
 
 	if bg.get("fengliu_whole_image") == true:
-		# 整图背景区域：清掉拼贴格，改铺整张场地图
+		# 整图背景区域：清掉拼贴格，改铺整张场地地图
 		FENGLIU_WHOLE_BACKGROUND.apply(
 			_tile_map,
 			zone,
@@ -1432,6 +1449,8 @@ func _fengliu_fanatic_apply_zone_visuals(zone) -> void:
 			FENGLIU_WHOLE_BACKGROUND.clear_edges(_tile_map)
 			FENGLIU_WHOLE_BACKGROUND.clear_backdrop(_tile_map)
 			_tile_map.clear()
+			# 先切背景引用，避免 init 内的整图判定继续沿用原区域的整图背景
+			RunData.current_background = bg
 			_tile_map.init(zone)
 
 		_tile_map.tile_set.tile_set_texture(0, bg.get_tiles_sprite())
@@ -1440,8 +1459,6 @@ func _fengliu_fanatic_apply_zone_visuals(zone) -> void:
 	_background.texture.gradient.colors[1] = ItemService.get_background_gradient_color()
 	RunData.current_background = bg
 
-
-# 用原版 WaveManager 刷怪：取目标区域当前波次，按 1 秒额外计时折算 2 秒波次压缩到额外时长
 func _fengliu_fanatic_setup_extra_spawner(zone, extra_duration: float) -> void:
 	_fengliu_fanatic_clear_extra_spawner()
 	if zone == null:
@@ -1593,6 +1610,10 @@ func _fengliu_fanatic_abort_extra() -> void:
 
 # 恢复进入传送门之前的地面、描边、背景渐变与背景引用
 func _fengliu_fanatic_restore_zone_visuals() -> void:
+	# 先恢复背景引用
+	if _fengliu_fanatic_saved_background != null:
+		RunData.current_background = _fengliu_fanatic_saved_background
+
 	# 整图与拼贴互换时，必须按原区域重新铺一遍场地，再回写保存的贴图/描边
 	if _fengliu_fanatic_whole_applied or _fengliu_fanatic_origin_whole:
 		FENGLIU_WHOLE_BACKGROUND.clear(_tile_map)
@@ -1600,9 +1621,6 @@ func _fengliu_fanatic_restore_zone_visuals() -> void:
 		FENGLIU_WHOLE_BACKGROUND.clear_backdrop(_tile_map)
 		_tile_map.clear()
 		_tile_map.init(ZoneService.current_zone)
-
-	if _fengliu_fanatic_saved_background != null:
-		RunData.current_background = _fengliu_fanatic_saved_background
 
 	if _fengliu_fanatic_saved_texture != null:
 		_tile_map.tile_set.tile_set_texture(0, _fengliu_fanatic_saved_texture)
