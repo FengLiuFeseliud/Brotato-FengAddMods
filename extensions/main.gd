@@ -1489,19 +1489,30 @@ func _fengliu_fanatic_setup_extra_spawner(zone, extra_duration: float) -> void:
 
 	var zone_copy = zone.duplicate()
 	zone_copy.groups_data_in_all_waves = _fengliu_fanatic_scale_groups(zone.groups_data_in_all_waves, time_scale, sample_end)
-	# 精英/兽群在波次开始时已经生成，避免在传送区域重复注入
-	zone_copy.horde_groups = []
 
 	var manager = load("res://zones/wave_manager.gd").new()
 	manager.name = "FengliuFanaticExtraWaveManager"
 	add_child(manager)
 	var _error = manager.connect("group_spawn_timing_reached", _entity_spawner, "on_group_spawn_timing_reached")
+	
+	var saved_elites_spawn = RunData.elites_spawn
+	var saved_debug_elite := ""
+	if DebugService != null:
+		saved_debug_elite = DebugService.spawn_specific_elite
+		DebugService.spawn_specific_elite = ""
+
+	RunData.elites_spawn = []
 	manager.init(_fengliu_fanatic_extra_timer, zone_copy, wave_copy)
-	# 额外计时内不重复注入 boss/精英/兽群组（波次开始时已经处理）
+	RunData.elites_spawn = saved_elites_spawn
+	if DebugService != null:
+		DebugService.spawn_specific_elite = saved_debug_elite
+
+	# 额外计时内不重复注入 boss/精英
 	var kept_groups: Array = []
 	for group in manager.current_wave_data.groups_data:
 		if group != null and not group.is_boss:
 			kept_groups.append(group)
+
 	manager.current_wave_data.groups_data = kept_groups
 	manager.set_physics_process(true)
 	_fengliu_fanatic_extra_manager = manager
@@ -1525,7 +1536,7 @@ func _fengliu_fanatic_scale_groups(groups: Array, time_scale: float, sample_end:
 		return result
 
 	for group in groups:
-		if group == null or group.is_boss:
+		if group == null or group.is_boss or group.get("is_elite") == true:
 			continue
 
 		var timing: float = float(group.spawn_timing)
@@ -1535,6 +1546,7 @@ func _fengliu_fanatic_scale_groups(groups: Array, time_scale: float, sample_end:
 		var group_copy = group.duplicate()
 		group_copy.spawn_timing = timing * time_scale
 		result.append(group_copy)
+
 	return result
 
 

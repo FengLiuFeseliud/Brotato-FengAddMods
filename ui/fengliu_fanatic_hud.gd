@@ -84,7 +84,11 @@ func _create_bar(xp_bar: TextureProgress) -> Control:
 
 	var fill: = TextureRect.new()
 	fill.name = "Fill"
-	fill.texture = xp_bar.texture_progress
+	# 裁剪掉填充贴图四周的透明边（实测不透明区 x=5..314、y=4..43），否则 100% 时左右会各留约 5px 空白
+	var fill_atlas: = AtlasTexture.new()
+	fill_atlas.atlas = xp_bar.texture_progress
+	fill_atlas.region = Rect2(5, 4, 310, 40)
+	fill.texture = fill_atlas
 	fill.expand = true
 	fill.stretch_mode = TextureRect.STRETCH_SCALE
 	fill.modulate = BAR_FILL_COLOR
