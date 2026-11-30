@@ -44,7 +44,8 @@ func _ready() -> void :
 
 
 # 本体死亡 / 离场：清掉本次留下的所有区域
-func _on_owner_gone() -> void :
+# died 信号带 2 个参数、tree_exiting 不带参数，签名必须同时兼容这两条连接
+func _on_owner_gone(_who = null, _info = null) -> void :
 	for zone in _live_zones:
 		if is_instance_valid(zone) and zone.has_method("release"):
 			zone.release()

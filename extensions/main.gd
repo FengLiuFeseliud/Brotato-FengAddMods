@@ -812,7 +812,11 @@ func _fengliu_fanatic_restore_run_zone_state() -> void:
 func clean_up_room():
 	# 传送到其他区域期间波次结束先还原区域，再还原计时与画面
 	_fengliu_fanatic_restore_run_zone_state()
-	_fengliu_fanatic_abort_extra()
+
+	if _fengliu_fanatic_extra_active or _fengliu_fanatic_zone_swapped:
+		call_deferred("_fengliu_fanatic_abort_extra")
+	else:
+		_fengliu_fanatic_abort_extra()
 
 	# 低血量效果：波末强制退出，撤销本波临时状态
 	_fengliu_reset_below_hp_effects()
@@ -1349,8 +1353,16 @@ func _fengliu_fanatic_reset_stat(player_index: int) -> void:
 	Utils.reset_stat_cache(player_index)
 
 
-# 玩家进入传送门：第一次开始 15 秒额外计时，再次进入则返回并关闭传送门
+# 玩家进入传送门
 func _fengliu_on_fanatic_portal_entered(player) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+
+	call_deferred("_fengliu_fanatic_handle_portal_entry", player)
+
+
+# 第一次开始额外计时，再次进入则返回并关闭传送门
+func _fengliu_fanatic_handle_portal_entry(player) -> void:
 	if player == null or not is_instance_valid(player):
 		return
 

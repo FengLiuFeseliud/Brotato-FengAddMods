@@ -421,3 +421,4 @@ INFO_NEG_FENGLIU_FANATIC_DURATION,{0} Fanaticism duration,{0} 狂热时长
 FENGLIU_FANATIC_CHANCE,% Fanaticism on Kill Chance,%击杀获取狂热概率
 INFO_POS_FENGLIU_FANATIC_CHANCE,{0} chance to gain Fanaticism on kill,{0} 击杀敌人时获得狂热的概率
 INFO_NEG_FENGLIU_FANATIC_CHANCE,{0} chance to gain Fanaticism on kill,{0} 击杀敌人时获得狂热的概率
+ITEM_GOLD_COIN,Gold Coin,金币
