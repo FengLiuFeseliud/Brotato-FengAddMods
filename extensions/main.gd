@@ -1557,11 +1557,29 @@ func _fengliu_fanatic_setup_extra_spawner(zone, extra_duration: float) -> void:
 		saved_debug_elite = DebugService.spawn_specific_elite
 		DebugService.spawn_specific_elite = ""
 
+	# 暂存并清空「额外敌人/额外精英」队列：原版 init 会消费并清空它们，二次 init 会造成重复注入与状态错乱
+	var saved_extra_next: Array = []
+	var saved_extra_at: Array = []
+	for player_index in RunData.get_player_count():
+		var effects: Dictionary = RunData.players_data[player_index].effects
+		saved_extra_next.push_back(effects.get(Keys.extra_enemies_next_wave_hash))
+		saved_extra_at.push_back(effects.get(Keys.extra_enemies_at_wave_hash))
+		effects[Keys.extra_enemies_next_wave_hash] = []
+		effects.erase(Keys.extra_enemies_at_wave_hash)
+
 	RunData.elites_spawn = []
 	manager.init(_fengliu_fanatic_extra_timer, zone_copy, wave_copy)
 	RunData.elites_spawn = saved_elites_spawn
 	if DebugService != null:
 		DebugService.spawn_specific_elite = saved_debug_elite
+
+	for player_index in RunData.get_player_count():
+		var effects: Dictionary = RunData.players_data[player_index].effects
+		effects[Keys.extra_enemies_next_wave_hash] = saved_extra_next[player_index]
+		if saved_extra_at[player_index] == null:
+			effects.erase(Keys.extra_enemies_at_wave_hash)
+		else:
+			effects[Keys.extra_enemies_at_wave_hash] = saved_extra_at[player_index]
 
 	# 额外计时内不重复注入 boss/精英
 	var kept_groups: Array = []

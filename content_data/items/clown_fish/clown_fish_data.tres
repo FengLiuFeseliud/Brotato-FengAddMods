@@ -4,7 +4,7 @@
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/items/global/mod_item_data.gd" type="Script" id=2]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/items/clown_fish/clown_fish_used_data.tres" type="Resource" id=3]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/items/clown_fish/clown_fish_effect_0.tres" type="Resource" id=4]
-[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/items/clown_fish/clown_fish_effect_1.tres" type="Resource" id=5]
+
 
 [resource]
 script = ExtResource( 2 )
@@ -15,13 +15,13 @@ icon = ExtResource( 1 )
 name = "ITEM_CLOWN_FISH"
 tier = 2
 value = 23
-effects = [ ExtResource( 4 ), ExtResource( 5 ) ]
+effects = [ ExtResource( 4 ) ]
 tracking_text = ""
 is_lockable = true
 unlock_codex_descr_after_get_it = 1
 is_cursed = false
 curse_factor = 0.0
-max_nb = 1
+max_nb = -1
 item_appearances = [  ]
 tags = [  ]
 replaced_by = ExtResource( 3 )

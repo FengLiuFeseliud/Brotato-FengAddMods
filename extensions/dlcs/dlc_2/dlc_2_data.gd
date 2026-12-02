@@ -3,10 +3,30 @@ extends "res://dlcs/dlc_2/dlc_2_data.gd"
 
 const FENGLIU_MECA_STAT_SET_ID := "fengliu"
 
+
+const FENGLIU_SATURATING_CHANCE_KEYS = [
+	"fengliu_freeze_chance", 
+	"fengliu_fanatic_chance", 
+	"stat_fengliu_fanatic",
+	"fengliu_reduce_shield_damage",
+	"fengliu_overheal"
+]
+
+
 #  mod 属性机械属性分类
 var fengliu_meca_stats: Dictionary = {
 	"stat_fengliu_shield": MecaStatCategory.DEFENSE
 }
+
+
+func _init() -> void:
+	._init()
+	for key in FENGLIU_SATURATING_CHANCE_KEYS:
+		var h = Keys.generate_hash(key)
+		if mutation_saturating_chance_keys.has(h):
+			continue
+
+		mutation_saturating_chance_keys.append(h)
 
 
 func _get_allowed_meca_stats(player_index: int) -> Dictionary:
