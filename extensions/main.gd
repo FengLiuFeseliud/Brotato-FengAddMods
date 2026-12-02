@@ -809,7 +809,7 @@ func _fengliu_fanatic_restore_run_zone_state() -> void:
 	RunData.current_zone = RunData.fengliu_fanatic_run_zone
 	RunData.current_background = RunData.fengliu_fanatic_run_background
 	RunData.fengliu_fanatic_run_zone = -1
-	RunData.fengliu_fanatic_run_background = ""
+	RunData.fengliu_fanatic_run_background = null
 
 
 # 扩展清理房间
@@ -1648,7 +1648,7 @@ func _fengliu_fanatic_finish_return() -> void:
 
 	_fengliu_fanatic_restore_zone_visuals()
 	RunData.fengliu_fanatic_run_zone = -1
-	RunData.fengliu_fanatic_run_background = ""
+	RunData.fengliu_fanatic_run_background = null
 
 	# 返回后狂热清零，传送门关闭
 	if _fengliu_fanatic_owner_index >= 0:
@@ -1677,7 +1677,7 @@ func _fengliu_fanatic_abort_extra() -> void:
 
 	_fengliu_fanatic_restore_zone_visuals()
 	RunData.fengliu_fanatic_run_zone = -1
-	RunData.fengliu_fanatic_run_background = ""
+	RunData.fengliu_fanatic_run_background = null
 
 
 # 按原版换区恢复回写 RunData.current_zone 与保存的背景，再重建地面、墙壁与相机

@@ -266,7 +266,7 @@ var all_item_debuff_hashs = []
 var _fengliu_extra_stat_hashs: Array = []
 # 狂热传送期间暂存的原始区域与背景，供存档与波末还原来用
 var fengliu_fanatic_run_zone: int = -1
-var fengliu_fanatic_run_background: String = ""
+var fengliu_fanatic_run_background = null
 var _wave_total_hp_to_durations = [1.0, 1.0, 1.0]
 
 
