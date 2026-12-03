@@ -17,6 +17,13 @@ var _fengliu_line_space_logged: bool = false
 var _fengliu_zone_own_backgrounds: Dictionary = {}
 
 
+# DLC 属性开关
+const FENGLIU_DLC_STAT_ITEM_SETS: = {
+	"fengliu_shield": "fengliu",
+	"fengliu_fanatic": "fengliu",
+}
+
+
 # 扩展存档：把波次强度统计附加到 run_state。
 func get_run_state(
 	shop_items: = [],
@@ -293,3 +300,22 @@ func _fengliu_log_zone_state(p_zone_id: int) -> void :
 
 	if duplicates.size() > 0:
 		ModLoaderLog.error("Duplicate zone my_id detected: %s" % ", ".join(duplicates), FENGLIU_MOD_ID)
+
+
+# 覆盖：在原版 DLC_STAT_ITEM_SETS 之外补上本 mod 的两个属性。
+func get_dlc_stats_for_update_data(update_data_ids: Array, respect_selection: bool = true) -> Array:
+	var dlc_stats: Array = .get_dlc_stats_for_update_data(update_data_ids, respect_selection)
+	for dlc_stat in FENGLIU_DLC_STAT_ITEM_SETS:
+		if not update_data_ids.has(FENGLIU_DLC_STAT_ITEM_SETS[dlc_stat]):
+			continue
+		if respect_selection and deactivated_dlc_stats.has(dlc_stat):
+			continue
+		dlc_stats.push_back(dlc_stat)
+	return dlc_stats
+
+
+# UI 侧统一入口。
+func fengliu_get_dlc_stat_update_id(dlc_stat: String) -> String:
+	if FENGLIU_DLC_STAT_ITEM_SETS.has(dlc_stat):
+		return FENGLIU_DLC_STAT_ITEM_SETS[dlc_stat]
+	return DLC_STAT_ITEM_SETS.get(dlc_stat, "")
