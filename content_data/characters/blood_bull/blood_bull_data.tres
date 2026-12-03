@@ -43,3 +43,4 @@ banned_upgrades = [  ]
 starting_weapons = [  ]
 starting_items = [  ]
 required_item_set = "fengliu"
+required_dlc_stat = "fengliu_shield"

@@ -39,3 +39,4 @@ banned_upgrades = [ "upgrade_elemental_damage", "upgrade_percent_damage", "upgra
 starting_weapons = [ ExtResource( 12 ), ExtResource( 13 ), ExtResource( 14 ), ExtResource( 15 ), ExtResource( 16 ) ]
 starting_items = [  ]
 required_item_set = "fengliu"
+required_dlc_stat = "fengliu_shield"
