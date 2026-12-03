@@ -425,3 +425,4 @@ ITEM_GOLD_COIN,Gold Coin,金币
 ITEM_STAIRS,Stairs,台阶
 ITEM_OVERCLOCK,Overclock,超频
 GAIN_STAT_FENGLIU_FANATIC,% Fanaticism gain,%狂热的修改
+EFFECT_FENGLIU_UNIQUE_WEAPON_TWIN,You can own {0} copies of each unique weapon.,每种独特武器可拥有{0}把

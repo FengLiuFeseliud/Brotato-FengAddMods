@@ -27,7 +27,6 @@ const FENGLIU_DLC_DEPENDENT_CHARACTERS := {
 }
 
 # 独特标记套装：独武出现概率 1% 起、每波 +1%；另有图标/文字视觉
-const FENGLIU_UNIQUE_SET_ID = "set_fengliu_unique"
 const FENGLIU_UNIQUE_CHANCE_PER_WAVE = 0.01
 const FENGLIU_UNIQUE_MAX_CHANCE = 0.10
 const FENGLIU_UNIQUE_OWNED_BONUS = 0.05
@@ -73,7 +72,8 @@ var effect_fengliu_remove_primary_stat_effects = Keys.generate_hash("fengliu_rem
 
 var fengliu_wanted_item_tag_chance_hash = Keys.generate_hash("fengliu_wanted_item_tag_chance")
 
-var fengliu_unique_set_hash = Keys.generate_hash(FENGLIU_UNIQUE_SET_ID)
+var fengliu_unique_set_hash = Keys.generate_hash("set_fengliu_unique")
+var effect_fengliu_unique_weapon_twin = Keys.generate_hash("fengliu_unique_weapon_twin")
 var _fengliu_unique_weapons: Array = []
 
 var fengliu_damage_upgrade_hash = Keys.generate_hash("fengliu_icon_damage_upgrade")
@@ -1111,6 +1111,39 @@ func fengliu_is_unique_weapon(item) -> bool:
 	return false
 
 
+# 独武同家族同品阶持有上限：默认 1 把；生效中的效果直接把上限抬到 value
+func fengliu_get_unique_weapon_max_copies(player_index: int) -> int:
+	# 预览 / 图鉴没有玩家数据时按默认上限处理
+	if player_index < 0 or player_index >= RunData.players_data.size():
+		return 1
+
+	var max_copies := 1
+	var effect_entries = RunData.get_player_effect(effect_fengliu_unique_weapon_twin, player_index)
+	if effect_entries is Array:
+		for entry in effect_entries:
+			if entry is Array and entry.size() >= 2:
+				var entry_value := int(entry[1])
+				if entry_value > max_copies:
+					max_copies = entry_value
+
+	return max_copies
+
+
+# 统计玩家已持有某把独武（按 weapon_id + 品阶）的副本数
+func fengliu_count_unique_weapon_copies(weapon, player_index: int) -> int:
+	if player_index < 0 or player_index >= RunData.players_data.size():
+		return 0
+
+	var count := 0
+	for owned_weapon in RunData.get_player_weapons_ref(player_index):
+		if owned_weapon == null:
+			continue
+		if owned_weapon.weapon_id == weapon.weapon_id and owned_weapon.tier == weapon.tier:
+			count += 1
+
+	return count
+
+
 # 把独武从普通品阶池剔除，只通过概率抽取出现
 func init_unlocked_pool() -> void:
     .init_unlocked_pool()
@@ -1211,14 +1244,17 @@ func _fengliu_get_unique_weapon_candidates(wave: int, player_index: int, args: G
         item_tier = args.fixed_tier
     item_tier = clamp(item_tier, min_weapon_tier, max_weapon_tier)
 
+    # 同阶可持有副本数（默认 1，持有「双生遗物」时为 2）
+    var unique_max_copies: int = fengliu_get_unique_weapon_max_copies(player_index)
+
     for weapon in _fengliu_unique_weapons:
         if weapon.tier < min_weapon_tier or weapon.tier > max_weapon_tier:
             continue
 
         var owned_unique = RunData.fengliu_get_owned_unique_weapon(weapon, player_index)
         if owned_unique != null:
-            # 最高阶后不再刷出这个家族
-            if owned_unique.tier >= Tier.LEGENDARY:
+            # 最高阶且该品阶副本已达上限后，不再刷出这个家族
+            if owned_unique.tier >= Tier.LEGENDARY and fengliu_count_unique_weapon_copies(owned_unique, player_index) >= unique_max_copies:
                 continue
             # 同家族只允许与持有品阶相同的武器
             if weapon.tier != owned_unique.tier:

@@ -1844,16 +1844,14 @@ func has_weapon_slot_available(shop_weapon: WeaponData, player_index: int) -> bo
     return .has_weapon_slot_available(shop_weapon, player_index)
 
 
-# 是否应强制合成：已持有同家族、同品阶独武
+# 是否应强制合成：同家族同品阶独武已达持有上限（默认 1 把）
 func _fengliu_should_force_unique_combine(shop_weapon: WeaponData, player_index: int) -> bool:
     if not ItemService.fengliu_is_unique_weapon(shop_weapon):
         return false
 
-    for owned_weapon in get_player_weapons_ref(player_index):
-        if owned_weapon.weapon_id == shop_weapon.weapon_id and owned_weapon.tier == shop_weapon.tier:
-            return true
-
-    return false
+    var max_copies: int = ItemService.fengliu_get_unique_weapon_max_copies(player_index)
+    var owned_copies: int = ItemService.fengliu_count_unique_weapon_copies(shop_weapon, player_index)
+    return owned_copies >= max_copies
 
 
 # 查找玩家已拥有的同家族独特武器（取最高品阶）
