@@ -1854,6 +1854,23 @@ func _fengliu_should_force_unique_combine(shop_weapon: WeaponData, player_index:
     return owned_copies >= max_copies
 
 
+# 查找玩家已拥有的同家族独特武器中最低的品阶（一把都没有时返回 -1）
+func fengliu_get_owned_unique_weapon_lowest_tier(weapon: WeaponData, player_index: int) -> int:
+    if not ItemService.fengliu_is_unique_weapon(weapon):
+        return -1
+
+    var lowest_tier := -1
+    for owned_weapon in get_player_weapons_ref(player_index):
+        if owned_weapon == null:
+            continue
+        if owned_weapon.weapon_id != weapon.weapon_id:
+            continue
+        if lowest_tier < 0 or owned_weapon.tier < lowest_tier:
+            lowest_tier = owned_weapon.tier
+
+    return lowest_tier
+
+
 # 查找玩家已拥有的同家族独特武器（取最高品阶）
 func fengliu_get_owned_unique_weapon(weapon: WeaponData, player_index: int):
     if not ItemService.fengliu_is_unique_weapon(weapon):

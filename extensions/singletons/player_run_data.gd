@@ -85,7 +85,8 @@ func fengliu_apply_dlc_stat_toggle_change() -> void:
 
 
 # 读档：存档里的 effects 已经包含当时的基础值，按读档时的开关状态对齐标记
-func deserialize(data: Dictionary) -> PlayerRunData:
+# 返回值不写 PlayerRunData：ModLoader 合并脚本时类类型解析不一致会误判签名不匹配
+func deserialize(data: Dictionary):
 	.deserialize(data)
 
 	fengliu_shield_base_on = fengliu_is_dlc_stat_enabled("fengliu_shield")

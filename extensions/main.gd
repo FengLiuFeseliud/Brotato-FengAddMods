@@ -864,7 +864,8 @@ func on_item_box_take_button_pressed(item_data: ItemParentData, consumable: Upgr
 
 
 # 扩展掉落
-func spawn_loot(unit: Unit, entity_type: int, args: Entity.DieArgs) -> void:
+# 参数不写 Unit / Entity.DieArgs：ModLoader 合并脚本时类类型解析不一致会误判签名不匹配
+func spawn_loot(unit, entity_type: int, args) -> void:
 	# 其它单位走原版
 	if not unit is Neutral:
 		.spawn_loot(unit, entity_type, args)
@@ -1052,7 +1053,7 @@ func fengliu_refresh_player_life_bar_visibility(player_index: int) -> void :
 
 
 # 覆盖: 头顶血条 → 盾不满时也照常显示（原版只在血量不满时显示）
-func _on_player_health_updated(player: Player, current_val: int, max_val: int) -> void :
+func _on_player_health_updated(player, current_val: int, max_val: int) -> void :
 	._on_player_health_updated(player, current_val, max_val)
 
 	var player_index = player.player_index

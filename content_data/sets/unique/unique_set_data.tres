@@ -5,5 +5,5 @@
 [resource]
 script = ExtResource( 1 )
 my_id = "set_fengliu_unique"
-name = "WEAPON_CLASS_UNIQUE"
+name = "WEAPON_CLASS_FENGLIU_UNIQUE"
 set_bonuses = [ [  ] ]

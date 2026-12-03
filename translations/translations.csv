@@ -34,8 +34,8 @@ WEAPON_CLASS_DICE,Dice,骰子
 WEAPON_CLASS_DIVINE,Divine,神器
 WEAPON_CLASS_HOMEWARE,Homeware,家居
 WEAPON_CLASS_MAGIC,Magic,魔法
-WEAPON_CLASS_UNIQUE,Unique,独特
-WEAPON_CLASS_UNIQUE_DESCRIPTION,You can only own one of each unique weapon,每种独特武器只能拥有一把
+WEAPON_CLASS_FENGLIU_UNIQUE,Unique,独特
+WEAPON_CLASS_FENGLIU_UNIQUE_DESCRIPTION,You can only own one of each unique weapon,每种独特武器只能拥有一把
 DIAMOND_PICKAXE,Diamond Pickaxe,钻镐
 IRON_PICKAXE,Iron Pickaxe,铁镐
 SIX_SIDED_GUN,Six Sided Gun,六面枪
@@ -426,3 +426,6 @@ ITEM_STAIRS,Stairs,台阶
 ITEM_OVERCLOCK,Overclock,超频
 GAIN_STAT_FENGLIU_FANATIC,% Fanaticism gain,%狂热的修改
 EFFECT_FENGLIU_UNIQUE_WEAPON_TWIN,You can own {0} copies of each unique weapon.,每种独特武器可拥有{0}把
+CHOSEN,The Chosen One,天选者
+EFFECT_FENGLIU_TWO_WEAPONS_LIMIT,You can only equip 2 weapons,同时仅能装备2把武器
+EFFECT_FENGLIU_STAT_GAINS_UP,{0} modifications are increased by {1},{0}的修改增加{1}

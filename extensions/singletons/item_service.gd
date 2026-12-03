@@ -68,12 +68,12 @@ var effect_fengliu_add_random_character_to_shop = Keys.generate_hash("fengliu_ad
 var effect_fengliu_reset_item_stat = Keys.generate_hash("fengliu_reset_item_stat")
 var effect_fengliu_reroll_stat_only_item = Keys.generate_hash("fengliu_reroll_stat_only_item")
 var effect_fengliu_remove_primary_stat_effects = Keys.generate_hash("fengliu_remove_primary_stat_effects")
+var effect_fengliu_unique_weapon_twin = Keys.generate_hash("fengliu_unique_weapon_twin")
 
 
 var fengliu_wanted_item_tag_chance_hash = Keys.generate_hash("fengliu_wanted_item_tag_chance")
 
 var fengliu_unique_set_hash = Keys.generate_hash("set_fengliu_unique")
-var effect_fengliu_unique_weapon_twin = Keys.generate_hash("fengliu_unique_weapon_twin")
 var _fengliu_unique_weapons: Array = []
 
 var fengliu_damage_upgrade_hash = Keys.generate_hash("fengliu_icon_damage_upgrade")
@@ -553,6 +553,10 @@ func fengliu_is_duplicate_weapon(weapon, unique_weapon_ids: Dictionary) -> bool:
 
 # 收集目标套装武器候选（排除本波已出现、禁用品、数量超限与类型禁用）
 func fengliu_get_set_weapon_candidates(set_hash: int, player_index: int, item_tier: int, args: GetRandItemForWaveArgs) -> Array:
+    # 独特套装武器已被移出普通武器池，改从独武列表取候选
+    if set_hash == fengliu_unique_set_hash:
+        return _fengliu_get_unique_set_weapon_candidates(player_index, item_tier, args)
+
     # 本波商店已出现/已锁定的物品，避免同波重复
     var excluded_ids = []
     for shop_item in args.excluded_items:
@@ -609,15 +613,47 @@ func fengliu_get_set_weapon_candidates(set_hash: int, player_index: int, item_ti
     return candidates
 
 
+# 独特套装武器候选
+func _fengliu_get_unique_set_weapon_candidates(player_index: int, item_tier: int, args: GetRandItemForWaveArgs) -> Array:
+    var candidates: Array = _fengliu_get_unique_weapon_candidates(0, player_index, args, item_tier)
+
+    # 独武也走概率抽：已持有家族 +5%（上限 15%），其他家族基础概率（上限 10%）
+    if candidates.empty() or _fengliu_player_has_goldfish(player_index):
+        return []
+
+    var owned_candidates: Array = []
+    var other_candidates: Array = []
+
+    for weapon in candidates:
+        if RunData.fengliu_get_owned_unique_weapon(weapon, player_index) != null:
+            owned_candidates.append(weapon)
+        else:
+            other_candidates.append(weapon)
+    var base_chance: float = _fengliu_get_unique_chance(max(1, RunData.current_wave))
+    if not owned_candidates.empty():
+        var owned_chance: float = min(FENGLIU_UNIQUE_OWNED_MAX_CHANCE, base_chance + FENGLIU_UNIQUE_OWNED_BONUS)
+        if Utils.get_chance_success(owned_chance):
+            return [Utils.get_rand_element(owned_candidates)]
+
+    if not other_candidates.empty() and Utils.get_chance_success(base_chance):
+        return [Utils.get_rand_element(other_candidates)]
+
+    # 概率未命中：返回空，由调用方退回道具
+    return []
+
+
 # 随机取一把目标套装武器（无有效套装或候选时返回 null）
-func fengliu_get_rand_set_weapon(set_hash: int, wave: int, player_index: int, args: GetRandItemForWaveArgs) -> ItemParentData:
+# item_tier_override >= 0 时按调用方给的品阶取（商店按该格已抽到的品阶），否则按波次推算
+func fengliu_get_rand_set_weapon(set_hash: int, wave: int, player_index: int, args: GetRandItemForWaveArgs, item_tier_override: int = -1) -> ItemParentData:
     # 无效套装直接返回，由调用方回退原版随机
     if set_hash == Keys.empty_hash:
         return null
 
-    var item_tier = get_tier_from_wave(wave, player_index, args.increase_tier)
-    if args.fixed_tier != -1:
-        item_tier = args.fixed_tier
+    var item_tier = item_tier_override
+    if item_tier < 0:
+        item_tier = get_tier_from_wave(wave, player_index, args.increase_tier)
+        if args.fixed_tier != -1:
+            item_tier = args.fixed_tier
 
     var min_weapon_tier: int = RunData.get_player_effect(Keys.min_weapon_tier_hash, player_index)
     var max_weapon_tier: int = RunData.get_player_effect(Keys.max_weapon_tier_hash, player_index)
@@ -674,10 +710,15 @@ func fengliu_roll_set_weapon_in_shop(shop_items: Array, locked_count: int, wave:
         args.owned_and_shop_items = owned_and_shop_items
         args.increase_tier = increase_tier
 
-        var new_weapon = fengliu_get_rand_set_weapon(set_hash, wave, player_index, args)
-        # 无候选则保留原道具，避免出现空格子
+        # 维护原品阶：商店这一格抽到什么品阶，就换同品阶的套装武器
+        var new_weapon = fengliu_get_rand_set_weapon(set_hash, wave, player_index, args, item.tier)
+        # 没有可出的套装武器时退回道具，避免商店继续卖被限制的武器
         if new_weapon == null:
-            continue
+            var fallback_item = fengliu_get_rand_item_for_wave(wave, player_index, TierData.ITEMS, args)
+            if fallback_item == null:
+                continue
+
+            new_weapon = apply_item_effect_modifications(fallback_item, player_index)
 
         shop_entry[0] = new_weapon
         replaced += 1
@@ -1095,7 +1136,8 @@ func fengliu_is_unique_set(set_data) -> bool:
 	# 哈希未生成时退回字符串比对，避免时序问题
 	if set_data.my_id_hash == fengliu_unique_set_hash:
 		return true
-	return set_data.my_id == FENGLIU_UNIQUE_SET_ID
+
+	return set_data.my_id_hash == fengliu_unique_set_hash
 
 
 # 武器是否属于「独特」套装
@@ -1227,37 +1269,54 @@ func _fengliu_try_unique_weapon(wave: int, player_index: int, type: int, args: G
     return null
 
 
-# 同家族已拥有时只允许同品阶；最高阶后该家族不再出现
-func _fengliu_get_unique_weapon_candidates(wave: int, player_index: int, args: GetRandItemForWaveArgs) -> Array:
+# 玩家把可装备武器锁在哪个套装（fengliu_can_rand_set_weapon）；未锁定返回 Keys.empty_hash
+func _fengliu_get_locked_weapon_set_hash(player_index: int) -> int:
+    var effects = RunData.get_player_effect(effect_fengliu_can_rand_set_weapon, player_index)
+    if effects.size() == 0:
+        return Keys.empty_hash
+
+    return effects[0][0]
+
+
+# 独特武器候选：没持有该家族时按当前品阶出，已持有该家族时锁定同品阶
+# item_tier_override >= 0 时直接采用调用方算好的品阶（商店/掉落已经算过，避免按波次重算）
+func _fengliu_get_unique_weapon_candidates(wave: int, player_index: int, args: GetRandItemForWaveArgs, item_tier_override: int = -1) -> Array:
     var candidates: Array = []
     var banned_items: Array = RunData.players_data[player_index].banned_items
+    var player_character = RunData.get_player_character(player_index)
     var no_melee_weapons: bool = RunData.get_player_effect_bool(Keys.no_melee_weapons_hash, player_index)
     var no_ranged_weapons: bool = RunData.get_player_effect_bool(Keys.no_ranged_weapons_hash, player_index)
+    var no_duplicate_weapons: bool = RunData.get_player_effect_bool(Keys.no_duplicate_weapons_hash, player_index)
     var no_structures: bool = RunData.get_player_effect(Keys.remove_shop_items_hash, player_index).has(Keys.structure_hash)
+    var unique_weapon_ids: Dictionary = RunData.get_unique_weapon_ids(player_index)
     var min_weapon_tier: int = RunData.get_player_effect(Keys.min_weapon_tier_hash, player_index)
     var max_weapon_tier: int = RunData.get_player_effect(Keys.max_weapon_tier_hash, player_index)
     var excluded_items: Array = args.excluded_items + RunData.get_player_locked_shop_items(player_index)
 
-    # 无持有独武时按当前波次品阶出；有持有独武时该家族锁定同品阶
-    var item_tier: int = get_tier_from_wave(wave, player_index, args.increase_tier)
-    if args.fixed_tier != -1:
-        item_tier = args.fixed_tier
+    var item_tier: int = item_tier_override
+    if item_tier < 0:
+        item_tier = get_tier_from_wave(wave, player_index, args.increase_tier)
+        if args.fixed_tier != -1:
+            item_tier = args.fixed_tier
     item_tier = clamp(item_tier, min_weapon_tier, max_weapon_tier)
 
     # 同阶可持有副本数（默认 1，持有「双生遗物」时为 2）
     var unique_max_copies: int = fengliu_get_unique_weapon_max_copies(player_index)
 
     for weapon in _fengliu_unique_weapons:
+        if weapon == null:
+            continue
         if weapon.tier < min_weapon_tier or weapon.tier > max_weapon_tier:
             continue
 
-        var owned_unique = RunData.fengliu_get_owned_unique_weapon(weapon, player_index)
-        if owned_unique != null:
-            # 最高阶且该品阶副本已达上限后，不再刷出这个家族
-            if owned_unique.tier >= Tier.LEGENDARY and fengliu_count_unique_weapon_copies(owned_unique, player_index) >= unique_max_copies:
+        # 同族有多把时按其中最低的品阶出，先把低阶补齐再考虑高阶
+        var owned_lowest_tier: int = RunData.fengliu_get_owned_unique_weapon_lowest_tier(weapon, player_index)
+        if owned_lowest_tier >= 0:
+            # 最低阶已经到顶且该品阶副本已满，才不再刷出这个家族
+            if owned_lowest_tier >= Tier.LEGENDARY and fengliu_count_unique_weapon_copies(weapon, player_index) >= unique_max_copies:
                 continue
-            # 同家族只允许与持有品阶相同的武器
-            if weapon.tier != owned_unique.tier:
+            # 同家族只允许与最低持有品阶相同的武器
+            if weapon.tier != owned_lowest_tier:
                 continue
         elif weapon.tier != item_tier:
             continue
@@ -1270,7 +1329,11 @@ func _fengliu_get_unique_weapon_candidates(wave: int, player_index: int, args: G
             continue
         if _fengliu_is_unique_weapon_banned(weapon, banned_items):
             continue
+        if player_character.banned_items.has(weapon.my_id):
+            continue
         if _fengliu_is_unique_weapon_excluded(weapon, excluded_items):
+            continue
+        if no_duplicate_weapons and fengliu_is_duplicate_weapon(weapon, unique_weapon_ids):
             continue
 
         candidates.append(weapon)
@@ -1305,6 +1368,18 @@ func fengliu_get_rand_item_for_wave(wave: int, player_index: int, type: int, arg
 		var min_weapon_tier = RunData.get_player_effect(Keys.min_weapon_tier_hash, player_index)
 		var max_weapon_tier = RunData.get_player_effect(Keys.max_weapon_tier_hash, player_index)
 		item_tier = clamp(item_tier, min_weapon_tier, max_weapon_tier)
+
+		# 武器被锁定在指定套装时（fengliu_can_rand_set_weapon），箱子/掉落/商店的随机武器只出该套装的武器
+		var locked_set_hash: int = _fengliu_get_locked_weapon_set_hash(player_index)
+		if locked_set_hash != Keys.empty_hash:
+			var locked_candidates: Array = fengliu_get_set_weapon_candidates(locked_set_hash, player_index, item_tier, args)
+			if not locked_candidates.empty():
+				return apply_item_effect_modifications(Utils.get_rand_element(locked_candidates), player_index)
+
+			# 取不到候选（套装无可用武器、本波已出现、数量超限或独武概率未命中）时退回道具，避免掉出无法装备的武器
+			var locked_fallback_item = fengliu_get_rand_item_for_wave(wave, player_index, TierData.ITEMS, args)
+			if locked_fallback_item != null:
+				return locked_fallback_item
 
 	var banned_items = RunData.players_data[player_index].banned_items
 	var pool = get_pool(item_tier, type)

@@ -8,6 +8,7 @@ Applies to:
   - content_data/characters/creeper/**
   - content_data/characters/steve/**
   - zones/zone_minecreft/**
+  - content_data/items/golden_apple/golden_apple_icon.png
 
 Minecraft and all related characters (including Creeper and Steve), assets,
 names, and branding are the property of Mojang AB and Microsoft Corporation.
@@ -39,6 +40,12 @@ Applies to:
   - content_data\items\ap_round\ap_round_icon.png
   - content_data\items\auto_open_box\auto_open_box_icon.png
   - content_data\items\forestry\forestry_icon.png
+  - content_data\characters\chosen\chosen_icon.png
+  - content_data\characters\chosen\appearance\chosen_crown.png
+  - content_data\characters\chosen\appearance\chosen_eyes.png
+The chosen character's textures are copies of Brotato's original art
+(king_icon.png, king_crown.png, well_rounded_eyes.png) and are listed here
+so they can be replaced with original artwork without touching base-game files.
 The game Brotato and its original assets are the property of Blobfish
 (Thomas Gervraud) and its publishers.
 
