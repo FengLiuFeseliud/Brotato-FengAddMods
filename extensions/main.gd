@@ -1266,12 +1266,25 @@ func _fengliu_on_fanatic_add_requested(value, player_index) -> void:
 	_fengliu_fanatic_add(int(player_index), float(value))
 
 
+# 狂热开关开启 = fengliu 更新没被关掉，且狂热子开关没被关掉
+func _fengliu_is_fanatic_enabled() -> bool:
+	return ProgressData != null \
+		and ProgressData.has_item_set("fengliu") \
+		and ProgressData.is_dlc_stat_selected("fengliu_fanatic")
+
+
 # 固定来源积累狂热（击杀树木、拾取箱子、通过敌众/精英波次等）
 func _fengliu_fanatic_add(player_index: int, amount: float) -> void:
+	# 狂热子开关关闭时不再积累
+	if not _fengliu_is_fanatic_enabled():
+		return
+
 	if amount <= 0.0 or _cleaning_up:
 		return
+
 	if player_index < 0 or player_index >= RunData.get_player_count():
 		return
+		
 	if Utils.get_stat(fengliu_fanatic_hash, player_index) >= FENGLIU_FANATIC_MAX:
 		return
 

@@ -27,8 +27,20 @@ func setup(fanatic_hash: int) -> void:
 	_fanatic_hash = fanatic_hash
 
 
+# 狂热开关开启 = fengliu 更新没被关掉，且狂热子开关没被关掉
+func _is_fanatic_enabled() -> bool:
+	return ProgressData != null \
+		and ProgressData.has_item_set("fengliu") \
+		and ProgressData.is_dlc_stat_selected("fengliu_fanatic")
+
+
 # 按玩家 UI 列表刷新每条小条
 func refresh(player_ui_list: Array) -> void:
+	# 开关关闭时整条隐藏：属性被清成 0 后不该还留一条空条
+	if not _is_fanatic_enabled():
+		_hide_all_bars()
+		return
+
 	for idx in player_ui_list.size():
 		var player_ui = player_ui_list[idx]
 		if player_ui == null or not is_instance_valid(player_ui):
@@ -154,6 +166,13 @@ func _hide_bar(player_index: int) -> void:
 	var bar = _bars.get(player_index)
 	if bar != null and is_instance_valid(bar):
 		bar.hide()
+
+
+func _hide_all_bars() -> void:
+	for player_index in _bars.keys():
+		var bar = _bars[player_index]
+		if bar != null and is_instance_valid(bar):
+			bar.hide()
 
 
 func _exit_tree() -> void:

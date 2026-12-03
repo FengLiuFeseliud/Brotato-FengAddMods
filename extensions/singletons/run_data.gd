@@ -350,10 +350,10 @@ func reset_players_data_stats_and_effects() -> void :
 	.reset_players_data_stats_and_effects()
 	# 重建后补回本 mod 次要属性槽位
 	fengliu_ensure_extra_stat_slots()
-	# 重建后补回基础盾值（详见 extensions/singletons/player_run_data.gd）
+	# 重建后按开关状态补回基础盾值 / 狂热基础值（详见 extensions/singletons/player_run_data.gd）
 	for player_data in players_data:
 		if player_data is PlayerRunData:
-			player_data.fengliu_apply_base_shield()
+			player_data.fengliu_apply_dlc_stat_toggles()
 			player_data.fengliu_apply_effect_init_values()
 
 	# 效果字典被重建：武器套装状态重新判定并补回 active_effects
@@ -374,6 +374,11 @@ func resume_from_state(state: Dictionary) -> void :
 	if state.has(FENGLIU_WAVE_INTENSITY_STATE_KEY):
 		fengliu_restore_wave_intensity_state(state)
 	.resume_from_state(state)
+
+	# 读档后按恢复出来的开关状态重新对齐基础盾值 / 狂热基础值（存档里带了关闭状态时清掉槽位）
+	for player_data in players_data:
+		if player_data is PlayerRunData:
+			player_data.fengliu_apply_dlc_stat_toggles()
 
 	# 读档后按恢复出来的武器列表重判武器套装（不会重复叠加：状态随存档恢复）
 	for player_index in get_player_count():
