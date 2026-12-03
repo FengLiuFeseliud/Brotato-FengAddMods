@@ -74,10 +74,9 @@ var _fengliu_in_hp_regen: bool = false
 var _fengliu_no_hit_material_effects: Array = []
 var _fengliu_no_hit_material_timers: Array = []
 var _fengliu_no_hit_material_disabled: Array = []
-var _fengliu_full_shield_link_active: bool = false
-var _fengliu_full_shield_link_effects: Array = []
 var _fengliu_full_shield_sync_running: bool = false
 var _fengliu_full_shield_sync_pending: bool = false
+var _fengliu_full_shield_temp_grants: Dictionary = {}
 var _fengliu_shield_hud_refresh_pending: bool = false
 
 
@@ -558,7 +557,7 @@ func fengliu_no_hit_material() -> void:
         _fengliu_no_hit_material_timers[i].start()
 
 
-# 满盾联动：护盾满时挂上「每 N 点属性加 M 点属性」，不满时摘下
+# 满盾联动
 func fengliu_sync_full_shield_stat_link() -> void:
     if _fengliu_full_shield_sync_running:
         _fengliu_full_shield_sync_pending = true
@@ -572,115 +571,63 @@ func fengliu_sync_full_shield_stat_link() -> void:
     var is_full: bool = shield_cap > 0.0 and fengliu_shield >= shield_cap
     var effects: Array = RunData.get_player_effect(effect_fengliu_full_shield_stat_link, player_index)
 
-    # 轻量守卫：满盾状态与槽内容都没变就什么都不做（每帧只花这两行）
-    if is_full == _fengliu_full_shield_link_active and effects == _fengliu_full_shield_link_effects:
-        return
+    # 期望发放量：满盾时 = 每个效果实例按当前护盾折算；不满盾 = 全 0
+    var desired := {}
+    if is_full:
+        for effect in effects:
+            # value 为 0 会除零，不参与联动
+            if int(effect.value) <= 0:
+                continue
+            var amount: int = int(int(effect.nb_stat_scaled) * (shield_cap / float(effect.value)))
+            if amount <= 0:
+                continue
+            desired[int(effect.key_hash)] = desired.get(int(effect.key_hash), 0) + amount
 
     _fengliu_full_shield_sync_running = true
 
-    # 期望条数：满盾时 = 同签名实例数；不满盾 = 0
-    var wanted := {}
-    for effect in effects:
-        # value 为 0 会除零，不参与联动
-        if int(effect.value) <= 0:
-            continue
-        var effect_sig: String = fengliu_stat_link_signature(effect)
-        wanted[effect_sig] = wanted.get(effect_sig, 0) + 1
-    if not is_full:
-        for effect_sig in wanted:
-            wanted[effect_sig] = 0
-
-    # 关心集合 = 槽内签名 ∪ 上一次挂过的签名（道具被移除时靠它收尾）
-    var sigs := {}
-    for effect_sig in wanted:
-        sigs[effect_sig] = true
-    for old_effect in _fengliu_full_shield_link_effects:
-        if int(old_effect.value) > 0:
-            sigs[fengliu_stat_link_signature(old_effect)] = true
-
-    var player_effects: Dictionary = RunData.get_player_effects(player_index)
-    # 原版联动表可能尚未建立，先补空
-    if not player_effects.has(Keys.stat_links_hash):
-        player_effects[Keys.stat_links_hash] = []
-    var stat_links: Array = player_effects[Keys.stat_links_hash]
-
-    # 多退少补（按实际实例数，兼容复制出多瓶瓶装水）
-    var changed: bool = false
-    for effect_sig in sigs:
-        var wanted_nb: int = wanted.get(effect_sig, 0)
-
-        var erase_guard: int = 0
-        while fengliu_count_stat_link_signature(stat_links, effect_sig) > wanted_nb and erase_guard < 4096:
-            fengliu_erase_stat_link_signature(stat_links, effect_sig)
-            changed = true
-            erase_guard += 1
-
-        var add_guard: int = 0
-        while fengliu_count_stat_link_signature(stat_links, effect_sig) < wanted_nb and add_guard < 4096:
-            var link = fengliu_find_stat_link_tuple(effects, effect_sig)
-
-            # 找不到对应效果时说明状态已变化，先停下来等下一次同步，避免死循环
-            if link.size() < 4 or fengliu_tuple_signature(link) != effect_sig:
-                break
-
-            stat_links.push_back(link)
-            changed = true
-            add_guard += 1
-
-    _fengliu_full_shield_link_active = is_full
-    _fengliu_full_shield_link_effects = effects.duplicate()
-
-    # 联动增删后必须触发 LinkedStats 重算：只清缓存不会重算
-    if changed:
-        LinkedStats.reset_player(player_index)
-        Utils.reset_stat_cache(player_index)
+    fengliu_apply_full_shield_temp_grants(desired)
 
     _fengliu_full_shield_sync_running = false
 
-    # 同步期间被延后的请求合并成一次，避免复制多瓶时逐瓶递归
+    # 同步期间被延后的请求合并成一次
     if _fengliu_full_shield_sync_pending:
         _fengliu_full_shield_sync_pending = false
         call_deferred("fengliu_sync_full_shield_stat_link")
 
-# 效果实例对应的联动签名（数值化，兼容读档后的浮点）
-func fengliu_stat_link_signature(effect) -> String:
-    return fengliu_stat_link_signature_of(int(effect.key_hash), int(effect.value), int(effect.stat_scaled_hash), int(effect.nb_stat_scaled))
+
+# 临时属性差额结算：多退少补（水晶同理，只是撤销时机换成「护盾不满」）
+func fengliu_apply_full_shield_temp_grants(desired: Dictionary) -> void:
+    var reconcile := {}
+    for key_hash in _fengliu_full_shield_temp_grants:
+        var tracked_nb: int = int(_fengliu_full_shield_temp_grants[key_hash])
+        var raw_nb: int = fengliu_get_temp_stat_raw(int(key_hash))
+        reconcile[int(key_hash)] = max(min(tracked_nb, raw_nb), 0)
+
+    var keys := {}
+    for key_hash in desired:
+        keys[int(key_hash)] = true
+    for key_hash in reconcile:
+        keys[key_hash] = true
+
+    for key_hash in keys:
+        var old_nb: int = int(reconcile.get(key_hash, 0))
+        var new_nb: int = int(desired.get(key_hash, 0))
+        if new_nb > old_nb:
+            TempStats.add_stat(key_hash, new_nb - old_nb, player_index)
+        elif new_nb < old_nb:
+            TempStats.remove_stat(key_hash, old_nb - new_nb, player_index)
+
+    _fengliu_full_shield_temp_grants = desired.duplicate()
 
 
-# 联动条目对应的签名
-func fengliu_tuple_signature(tuple: Array) -> String:
-    if tuple.size() < 4:
-        return ""
-    return fengliu_stat_link_signature_of(int(tuple[0]), int(tuple[1]), int(tuple[2]), int(tuple[3]))
-
-
-# 签名文本：四项都用数值，读档回来的浮点也能对上
-func fengliu_stat_link_signature_of(key_hash: int, value: int, stat_scaled_hash: int, nb_stat_scaled: int) -> String:
-    return str(key_hash) + ":" + str(value) + ":" + str(stat_scaled_hash) + ":" + str(nb_stat_scaled)
-
-
-func fengliu_count_stat_link_signature(stat_links: Array, sig: String) -> int:
-    var count: int = 0
-    for link in stat_links:
-        if link is Array and fengliu_tuple_signature(link) == sig:
-            count += 1
-    return count
-
-
-# 摘掉联动表里第一条该签名的条目
-func fengliu_erase_stat_link_signature(stat_links: Array, sig: String) -> void:
-    for i in range(stat_links.size() - 1, -1, -1):
-        if fengliu_tuple_signature(stat_links[i]) == sig:
-            stat_links.remove(i)
-            return
-
-
-# 找一个该签名的槽内实例并生成联动条目
-func fengliu_find_stat_link_tuple(slot_effects: Array, sig: String) -> Array:
-    for effect in slot_effects:
-        if effect.value > 0 and fengliu_stat_link_signature(effect) == sig:
-            return [effect.key_hash, effect.value, effect.stat_scaled_hash, effect.nb_stat_scaled, effect.perm_stats_only]
-    return []
+# 读取 TempStats 里该属性的原始累计值（不做增益换算）
+func fengliu_get_temp_stat_raw(key_hash: int) -> int:
+    if player_index < 0 or player_index >= TempStats.player_stats.size():
+        return 0
+    var stats = TempStats.player_stats[player_index]
+    if not stats is Dictionary:
+        return 0
+    return int(stats.get(key_hash, 0))
 
 
 # 回盾信号

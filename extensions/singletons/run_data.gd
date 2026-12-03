@@ -278,6 +278,8 @@ var _restart_wave = false
 # 满盾联动：待同步/已排队的玩家，复制多瓶瓶装水时合并成一次同步
 var _fengliu_pending_full_shield_link: Dictionary = {}
 var _fengliu_full_shield_link_flush_scheduled: Dictionary = {}
+# 批量窗口：联动重算期间对盾的 add_stat/remove_stat 不再逐个排满盾联动，由窗口所有者在结束时统一排一次
+var _fengliu_full_shield_link_batch_depth: Dictionary = {}
 
 
 # 武器套装效果：按 set_key 记录运行时实例，最后一个持有者被移除后仍能撤销
@@ -864,7 +866,10 @@ func fengliu_add_pending_shop_character(character: ItemParentData, player_index:
 	players_data[player_index].items.push_back(copy)
 	_update_item_caches(copy, player_index)
 	update_item_related_effects(player_index)
+	# 重算内部的盾 add_stat 不再逐条重排满盾联动，窗口结束统一排一次
+	fengliu_begin_full_shield_link_batch(player_index)
 	LinkedStats.reset_player(player_index)
+	fengliu_end_full_shield_link_batch(player_index)
 	add_item_to_item_count(copy)
 
 	state[0].push_back([copy.my_id_hash])
@@ -985,7 +990,10 @@ func fengliu_remove_pending_character_item(player_index: int, item: ItemData) ->
 	players_data[player_index].items.erase(item)
 	_update_item_caches(item, player_index)
 	update_item_related_effects(player_index)
+	# 重算内部的盾 add_stat 不再逐条重排满盾联动，窗口结束统一排一次
+	fengliu_begin_full_shield_link_batch(player_index)
 	LinkedStats.reset_player(player_index)
+	fengliu_end_full_shield_link_batch(player_index)
 	fengliu_stat_per_character_sync(player_index)
 
 
@@ -1423,7 +1431,7 @@ func add_stat(stat_hsh: int, value: int, player_index: int) -> void :
 	# 变化检查后调用原逻辑
 	fengliu_check_stat(stat_hsh, value, player_index)
 	.add_stat(stat_hsh, value, player_index)
-	# 护盾上限变化：满盾联动需要重新判定（延迟合并，避免 LinkedStats.reset_player 递归）
+	# 护盾上限变化：满盾联动需要重新判定（批量窗口内只记 pending）
 	if stat_hsh == Keys.generate_hash("stat_fengliu_shield"):
 		fengliu_request_full_shield_link(player_index)
 
@@ -1433,7 +1441,7 @@ func remove_stat(stat_hsh: int, value: int, player_index: int) -> void :
 	# 变化检查后调用原逻辑
 	fengliu_check_stat(stat_hsh, -value, player_index)
 	.remove_stat(stat_hsh, value, player_index)
-	# 护盾上限变化：满盾联动需要重新判定（延迟合并，避免 LinkedStats.reset_player 递归）
+	# 护盾上限变化：满盾联动需要重新判定（批量窗口内只记 pending）
 	if stat_hsh == Keys.generate_hash("stat_fengliu_shield"):
 		fengliu_request_full_shield_link(player_index)
 
@@ -1868,12 +1876,50 @@ func fengliu_request_full_shield_link(player_index: int) -> void:
 
 	_fengliu_pending_full_shield_link[player_index] = true
 
+	# 批量窗口内只记 pending，调度由 fengliu_end_full_shield_link_batch 统一发出
+	if fengliu_is_full_shield_link_batched(player_index):
+		return
+
 	# 已排队则不重复 call_deferred，等当前帧末尾统一 flush
 	if _fengliu_full_shield_link_flush_scheduled.has(player_index):
 		return
 
 	_fengliu_full_shield_link_flush_scheduled[player_index] = true
 	call_deferred("_fengliu_flush_full_shield_link", player_index)
+
+
+# 进入批量窗口：窗口内对盾的属性变更只记 pending，不逐条重排（可嵌套）
+func fengliu_begin_full_shield_link_batch(player_index: int) -> void:
+	if player_index < 0:
+		return
+	_fengliu_full_shield_link_batch_depth[player_index] = int(_fengliu_full_shield_link_batch_depth.get(player_index, 0)) + 1
+
+
+# 退出批量窗口：最外层退出时补排一次，保证窗口内的改动最终仍会判定
+func fengliu_end_full_shield_link_batch(player_index: int) -> void:
+	if player_index < 0:
+		return
+
+	var depth: int = int(_fengliu_full_shield_link_batch_depth.get(player_index, 0)) - 1
+	if depth > 0:
+		_fengliu_full_shield_link_batch_depth[player_index] = depth
+		return
+
+	_fengliu_full_shield_link_batch_depth.erase(player_index)
+
+	# 窗口内确实被压住过请求才补排
+	if _fengliu_pending_full_shield_link.has(player_index):
+		fengliu_request_full_shield_link(player_index)
+
+
+# 当前是否处在批量窗口内（联动重算时用，避免 add_stat(盾) 再排一次满盾联动）
+func fengliu_is_full_shield_link_batched(player_index: int) -> bool:
+	return _fengliu_full_shield_link_batch_depth.has(player_index)
+
+
+# 本轮是否已经有待执行的满盾联动请求（重算结束后据此决定要不要补排）
+func fengliu_has_pending_full_shield_link(player_index: int) -> bool:
+	return _fengliu_pending_full_shield_link.has(player_index)
 
 
 # 帧末统一执行
@@ -1883,7 +1929,11 @@ func _fengliu_flush_full_shield_link(player_index: int) -> void:
 	if not _fengliu_pending_full_shield_link.has(player_index):
 		return
 
+	# 联动正在重算：不丢弃请求，顺延到下一帧（重算结束前盾上限还会继续变化）
 	if LinkedStats.has_method("fengliu_is_resetting") and LinkedStats.fengliu_is_resetting(player_index):
+		if not _fengliu_full_shield_link_flush_scheduled.has(player_index):
+			_fengliu_full_shield_link_flush_scheduled[player_index] = true
+			call_deferred("_fengliu_flush_full_shield_link", player_index)
 		return
 
 	_fengliu_pending_full_shield_link.erase(player_index)

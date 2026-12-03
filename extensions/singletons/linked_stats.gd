@@ -19,17 +19,20 @@ func reset_player(player_index: int) -> void :
 		return
 
 	# 先清理非法联动：4 项数组会让原版访问 [4] 越界，nb_stat_scaled=0 会除零
-	_fengliu_sanitize_stat_links(player_index)
+	var links_changed: bool = _fengliu_sanitize_stat_links(player_index)
 
 	_fengliu_reset_depth[player_index] = 1
 	.reset_player(player_index)
-	_fengliu_apply_negative_nb_clamp(player_index)
+	var clamped: bool = _fengliu_apply_negative_nb_clamp(player_index)
 	_fengliu_reset_depth.erase(player_index)
 
+	# 重算会改写联动产出的属性，缓存必须作废（否则盾上限/联动属性会读到旧值）
+	Utils.reset_stat_cache(player_index)
 
-	# 重算期间被压住的满盾联动，重算结束后只补一次
-	if RunData.has_method("fengliu_request_full_shield_link"):
-		RunData.fengliu_request_full_shield_link(player_index)
+	# 重算内部对盾的 add_stat 已经记过 pending
+	if RunData.has_method("fengliu_has_pending_full_shield_link"):
+		if links_changed or clamped or RunData.fengliu_has_pending_full_shield_link(player_index):
+			RunData.fengliu_request_full_shield_link(player_index)
 
 	# 重算期间又有嵌套 reset 请求：合并到下一帧执行
 	if _fengliu_reset_pending.has(player_index):
@@ -37,34 +40,54 @@ func reset_player(player_index: int) -> void :
 		call_deferred("reset_player", player_index)
 
 
-# 清理会导致原版 LinkedStats.reset_player 越界/除零的联动条目
-func _fengliu_sanitize_stat_links(player_index: int) -> void :
+# 清理会导致原版 LinkedStats.reset_player 越界/除零的联动条目，返回是否改动过
+func _fengliu_sanitize_stat_links(player_index: int) -> bool :
 	var effects: Dictionary = RunData.get_player_effects(player_index)
 	if not effects.has(Keys.stat_links_hash):
-		return
+		return false
 
 	var stat_links = effects[Keys.stat_links_hash]
 	if not (stat_links is Array):
-		return
+		return false
 
-	for index in range(stat_links.size() - 1, -1, -1):
-		var link = stat_links[index]
+	var removed: bool = false
+	var valid_links: Array = []
 
-		if link == null or not (link is Array) or link.size() < 5:
-			stat_links.remove(index)
+	for link in stat_links:
+		# 少于 5 项会让原版访问 [4] 越界，nb_stat_scaled=0 会除零
+		if link == null or not (link is Array) or link.size() < 5 or int(link[3]) == 0:
+			removed = true
 			continue
 
-		if int(link[3]) == 0:
-			stat_links.remove(index)
+		valid_links.append(link)
+
+	if not removed:
+		return false
+
+	# 一次性重建，避免边遍历边 remove 的位移开销
+	effects[Keys.stat_links_hash] = valid_links
+	return true
 
 
-# gain_stat_for_every_stat 的消费修正, 只在被缩放属性为负时生效
-func _fengliu_apply_negative_nb_clamp(player_index: int) -> void :
+# gain_stat_for_every_stat 的消费修正, 只在被缩放属性为负时生效，返回是否改动过
+func _fengliu_apply_negative_nb_clamp(player_index: int) -> bool :
 	var effects: Dictionary = RunData.get_player_effects(player_index)
 	var stat_links: Array = effects.get(Keys.stat_links_hash, [])
 
 	if stat_links.empty():
-		return
+		return false
+
+	# 先扫一遍：没有「按进化缩放且 nb 为负」的条目就直接跳过，连进化取值都不必算
+	var has_negative_evolution_link: bool = false
+	for link in stat_links:
+		if link == null or link.size() < 4:
+			continue
+		if int(link[3]) < 0 and int(link[2]) == Keys.stat_evolution_hash:
+			has_negative_evolution_link = true
+			break
+
+	if not has_negative_evolution_link:
+		return false
 
 	var evolution: float = Utils.get_stat(Keys.stat_evolution_hash, player_index)
 	var negative_only: float = max(0.0, - evolution)
@@ -90,6 +113,8 @@ func _fengliu_apply_negative_nb_clamp(player_index: int) -> void :
 		var desired: int = int(rate * negative_only)
 		fixes[target_hash] = int(fixes.get(target_hash, 0)) + desired - base_added
 
+	var changed: bool = false
+
 	for target_hash in fixes:
 		var delta: int = int(fixes[target_hash])
 
@@ -97,9 +122,10 @@ func _fengliu_apply_negative_nb_clamp(player_index: int) -> void :
 			continue
 
 		effects[target_hash] = int(effects.get(target_hash, 0)) + delta
+		changed = true
 
 		# 父类路径解析到原版 temp_stats，台账方法只能动态调用（否则会累加）
 		if has_method("_fengliu_add_ledger"):
 			call("_fengliu_add_ledger", effects, target_hash, delta)
 
-	Utils.reset_stat_cache(player_index)
+	return changed
