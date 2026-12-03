@@ -23,3 +23,4 @@ curse_factor = 0.0
 max_nb = 1
 item_appearances = [  ]
 tags = [ "stat_fengliu_shield", "stat_percent_damage"  ]
+required_dlc_stat = "fengliu_shield"

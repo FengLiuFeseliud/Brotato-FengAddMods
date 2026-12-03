@@ -24,3 +24,4 @@ item_appearances = [  ]
 tags = [  ]
 upgrade_id = "upgrade_fengliu_shield"
 required_item_set = "fengliu"
+required_dlc_stat = "fengliu_shield"

@@ -332,6 +332,15 @@ func _ready() -> void :
 	# 生成绝对值负面属性哈希
 	for item_debuff in ALL_SECONDARY_ABS_DEBUFF_STATS:
 		all_secondary_abs_debuff_stats_hashs.append(Keys.generate_hash(item_debuff))
+	if not ProgressData.is_connected("item_sets_changed", self, "_fengliu_on_item_sets_changed"):
+		ProgressData.connect("item_sets_changed", self, "_fengliu_on_item_sets_changed")
+
+
+# UI 切开关后处理在场玩家的已有值：只补/撤本 mod 的基础值
+func _fengliu_on_item_sets_changed() -> void :
+	for player_data in players_data:
+		if player_data is PlayerRunData:
+			player_data.fengliu_apply_dlc_stat_toggle_change()
 
 
 # 扩展读取玩家效果字典：保证本 mod 次要属性的槽位存在（新开档 / 读档）
@@ -353,7 +362,7 @@ func reset_players_data_stats_and_effects() -> void :
 	# 重建后按开关状态补回基础盾值 / 狂热基础值（详见 extensions/singletons/player_run_data.gd）
 	for player_data in players_data:
 		if player_data is PlayerRunData:
-			player_data.fengliu_apply_dlc_stat_toggles()
+			player_data.fengliu_apply_dlc_stat_base()
 			player_data.fengliu_apply_effect_init_values()
 
 	# 效果字典被重建：武器套装状态重新判定并补回 active_effects
@@ -375,10 +384,6 @@ func resume_from_state(state: Dictionary) -> void :
 		fengliu_restore_wave_intensity_state(state)
 	.resume_from_state(state)
 
-	# 读档后按恢复出来的开关状态重新对齐基础盾值 / 狂热基础值（存档里带了关闭状态时清掉槽位）
-	for player_data in players_data:
-		if player_data is PlayerRunData:
-			player_data.fengliu_apply_dlc_stat_toggles()
 
 	# 读档后按恢复出来的武器列表重判武器套装（不会重复叠加：状态随存档恢复）
 	for player_index in get_player_count():
@@ -1139,6 +1144,7 @@ func on_wave_start(timer: WaveTimer) -> void :
 	# 清除波次上限
 	for value_keys in stat_after_change_wave_value_count.keys():
 		stat_after_change_wave_value_count[value_keys] = 0
+
 	.on_wave_start(timer)
 
 	# 锁定格道具被诅咒后同步还原效果（原 base_shop._on_tree_exited 的职责）

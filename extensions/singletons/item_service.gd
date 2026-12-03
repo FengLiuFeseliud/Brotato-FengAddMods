@@ -1129,6 +1129,13 @@ func init_unlocked_pool() -> void:
             pool.remove(i)
             tier_data[TierData.ALL_ITEMS].erase(weapon)
 
+        # 按属性开关过滤升级：基类只处理 required_item_set，这里补 required_dlc_stat
+        var upgrade_pool: Array = tier_data[TierData.UPGRADES]
+        for j in range(upgrade_pool.size() - 1, -1, -1):
+            var upgrade = upgrade_pool[j]
+            if upgrade.required_dlc_stat != "" and not ProgressData.active_dlc_stats.has(upgrade.required_dlc_stat):
+                upgrade_pool.remove(j)
+
 
 # 独武出现概率：第 1~15 波 1%→10%，15 波后 10%
 func _fengliu_get_unique_chance(wave: int) -> float:

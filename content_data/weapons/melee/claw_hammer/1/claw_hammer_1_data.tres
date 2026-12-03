@@ -30,3 +30,4 @@ scene = ExtResource( 4 )
 stats = ExtResource( 3 )
 upgrades_into = ExtResource( 2 )
 add_to_chars_as_starting = [  ]
+required_dlc_stat = "fengliu_shield"
