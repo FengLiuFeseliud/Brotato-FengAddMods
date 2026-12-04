@@ -17,6 +17,9 @@ const FENGLIU_FANATIC_MAX := 100.0
 const FENGLIU_FANATIC_EXTRA_TIME := 15.0
 # 额外计时 1 秒折算的目标波次秒数
 const FENGLIU_FANATIC_ZONE_TIME_SCALE := 2.0
+# 原版区域基准尺寸（格），用于限制传送门刷新范围
+const FENGLIU_VANILLA_ZONE_WIDTH := 32
+const FENGLIU_VANILLA_ZONE_HEIGHT := 24
 # 满值轮询间隔
 const FENGLIU_FANATIC_CHECK_INTERVAL := 0.2
 # 额外计时中与暂停等待返回时的 HUD 计时颜色（与狂热条一致）
@@ -1346,18 +1349,20 @@ func _fengliu_fanatic_spawn_portal(player_index: int) -> void:
 	_fengliu_fanatic_portal = portal
 
 
-# 随机位置尽量避开玩家
-func _fengliu_fanatic_pick_portal_position(player_index: int) -> Vector2:
-	var player = _fengliu_fanatic_get_player(player_index)
-	for i in 12:
-		var pos: Vector2 = ZoneService.get_rand_pos()
-		if player == null or not is_instance_valid(player):
-			return pos
+# 在原版地图尺寸内随机刷新
+func _fengliu_fanatic_pick_portal_position(_player_index: int) -> Vector2:
+	var zone = ZoneService.current_zone
+	var map_size_coef: float = 1.0 + RunData.sum_all_player_effects(Keys.map_size_hash) / 100.0
+	var max_cells := Vector2(FENGLIU_VANILLA_ZONE_WIDTH, FENGLIU_VANILLA_ZONE_HEIGHT) * map_size_coef
+	max_cells.x = min(float(zone.width), max(MIN_MAP_SIZE, max_cells.x))
+	max_cells.y = min(float(zone.height), max(MIN_MAP_SIZE, max_cells.y))
 
-		if pos.distance_to(player.global_position) >= 150.0:
-			return pos
-
-	return ZoneService.get_rand_pos()
+	var pixels: Vector2 = max_cells * Utils.TILE_SIZE
+	var edge: float = Utils.EDGE_MAP_DIST
+	var origin: Vector2 = ZoneService.current_zone_min_position
+	return origin + Vector2(
+		rand_range(edge, max(edge, pixels.x - edge)),
+		rand_range(edge, max(edge, pixels.y - edge)))
 
 
 # 清零狂热（本体层 + 临时层 + 缓存）
@@ -1502,6 +1507,12 @@ func _fengliu_fanatic_apply_zone_visuals(zone) -> void:
 
 func _fengliu_fanatic_get_sized_zone(zone):
 	var zone_copy = zone.duplicate()
+	# 狂热期间沿用狂热前的地图尺寸，避免换成更大/更小的区域时场地突变
+	if _fengliu_fanatic_saved_zone != null:
+		zone_copy.width = _fengliu_fanatic_saved_zone.width
+		zone_copy.height = _fengliu_fanatic_saved_zone.height
+		return zone_copy
+
 	var map_size_coef: float = 1.0 + (RunData.sum_all_player_effects(Keys.map_size_hash) / 100.0)
 	zone_copy.width = max(MIN_MAP_SIZE, int(zone_copy.width * map_size_coef))
 	zone_copy.height = max(MIN_MAP_SIZE, int(zone_copy.height * map_size_coef))
