@@ -20,6 +20,28 @@ const FENGLIU_FANATIC_ZONE_TIME_SCALE := 2.0
 # 原版区域基准尺寸（格），用于限制传送门刷新范围
 const FENGLIU_VANILLA_ZONE_WIDTH := 32
 const FENGLIU_VANILLA_ZONE_HEIGHT := 24
+# 狂热区域石头地形：场景与单格尺寸
+const FENGLIU_FANATIC_ROCK_SCENE_PATH := "res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/obstacles/fengliu_rock.tscn"
+const FENGLIU_FANATIC_ROCK_CELL := 72.0
+# 直线 / L 形组数与组间最小间距
+const FENGLIU_FANATIC_ROCK_LINE_GROUPS := 10
+const FENGLIU_FANATIC_ROCK_GROUP_SPACING := 280.0
+# 3×3 中空：数量区间、组间距、与传送门的最小距离
+const FENGLIU_FANATIC_ROCK_HOLLOW_MIN := 2
+const FENGLIU_FANATIC_ROCK_HOLLOW_MAX := 4
+const FENGLIU_FANATIC_ROCK_HOLLOW_SPACING := 320.0
+const FENGLIU_FANATIC_ROCK_HOLLOW_PORTAL_CLEARANCE := 260.0
+# 石头与传送门的最小距离
+const FENGLIU_FANATIC_ROCK_PORTAL_CLEARANCE := 150.0
+# 中空中心判定半径与推出距离
+const FENGLIU_FANATIC_ROCK_HOLLOW_BLOCK_RADIUS := 54.0
+const FENGLIU_FANATIC_ROCK_HOLLOW_PUSH := 120.0
+# 落点避让的多圈搜索半径
+const FENGLIU_FANATIC_ROCK_FREE_RADII := [96.0, 160.0, 224.0, 288.0]
+const FENGLIU_FANATIC_ROCK_ROTATION := 12.0
+const FENGLIU_FANATIC_HOLE_DEFAULT_RADIUS := 130.0
+# 传送门与坑洞中心的最小额外间距
+const FENGLIU_FANATIC_PORTAL_HOLE_CLEARANCE := 90.0
 # 满值轮询间隔
 const FENGLIU_FANATIC_CHECK_INTERVAL := 0.2
 # 额外计时中与暂停等待返回时的 HUD 计时颜色（与狂热条一致）
@@ -97,6 +119,12 @@ var _fengliu_fanatic_whole_applied: bool = false
 var _fengliu_fanatic_origin_whole: bool = false
 var _fengliu_fanatic_saved_background = null
 var _fengliu_fanatic_saved_zone = null
+# 狂热区域内的石头地形
+var _fengliu_fanatic_rocks: Array = []
+# 3×3 中空的中心坐标：内部不刷怪
+var _fengliu_fanatic_hollow_centers: Array = []
+# 地图上已有的坑洞圆（中心 + 半径），石头不落在圈内
+var _fengliu_fanatic_hole_circles: Array = []
 
 
 func _ready() -> void :
@@ -1255,6 +1283,13 @@ func _fengliu_fanatic_init() -> void:
 	var _error = timer.connect("timeout", self, "_fengliu_fanatic_on_extra_timeout")
 	_fengliu_fanatic_extra_timer = timer
 
+	# 中空内部不刷怪：敌人/中立物生成后若落在中心附近就推出去
+	if _entity_spawner != null:
+		if not _entity_spawner.is_connected("enemy_spawned", self, "_fengliu_fanatic_on_monster_spawned"):
+			_entity_spawner.connect("enemy_spawned", self, "_fengliu_fanatic_on_monster_spawned")
+		if not _entity_spawner.is_connected("neutral_spawned", self, "_fengliu_fanatic_on_monster_spawned"):
+			_entity_spawner.connect("neutral_spawned", self, "_fengliu_fanatic_on_monster_spawned")
+
 	# 计时文本改由本脚本统一刷新，避免原版每帧覆盖
 	if _wave_timer_label != null and is_instance_valid(_wave_timer_label):
 		_wave_timer_label.set_process(false)
@@ -1349,7 +1384,7 @@ func _fengliu_fanatic_spawn_portal(player_index: int) -> void:
 	_fengliu_fanatic_portal = portal
 
 
-# 在原版地图尺寸内随机刷新
+# 在原版地图尺寸内随机刷新，且不落在坑洞上
 func _fengliu_fanatic_pick_portal_position(_player_index: int) -> Vector2:
 	var zone = ZoneService.current_zone
 	var map_size_coef: float = 1.0 + RunData.sum_all_player_effects(Keys.map_size_hash) / 100.0
@@ -1360,9 +1395,246 @@ func _fengliu_fanatic_pick_portal_position(_player_index: int) -> Vector2:
 	var pixels: Vector2 = max_cells * Utils.TILE_SIZE
 	var edge: float = Utils.EDGE_MAP_DIST
 	var origin: Vector2 = ZoneService.current_zone_min_position
-	return origin + Vector2(
-		rand_range(edge, max(edge, pixels.x - edge)),
-		rand_range(edge, max(edge, pixels.y - edge)))
+	_fengliu_fanatic_collect_hole_circles()
+
+	var candidate := Vector2.ZERO
+	for i in 40:
+		candidate = origin + Vector2(
+			rand_range(edge, max(edge, pixels.x - edge)),
+			rand_range(edge, max(edge, pixels.y - edge)))
+		if not _fengliu_fanatic_hits_hole_for_portal(candidate):
+			return candidate
+	return candidate
+
+
+# 在狂热区域里铺石头：10 处直线 / L 形打底，另加 2~4 个 3×3 中空，中空内部不刷怪
+func _fengliu_fanatic_spawn_rocks() -> void:
+	_fengliu_fanatic_clear_rocks()
+
+	var scene: PackedScene = load(FENGLIU_FANATIC_ROCK_SCENE_PATH)
+	if scene == null or _gpe_container == null:
+		return
+
+	var zone = _fengliu_fanatic_saved_zone
+	if zone == null:
+		zone = ZoneService.current_zone
+	if zone == null:
+		return
+
+	var map_px := Vector2(zone.width * Utils.TILE_SIZE, zone.height * Utils.TILE_SIZE)
+	var portal_pos := _fengliu_fanatic_get_portal_position()
+	_fengliu_fanatic_collect_hole_circles()
+
+	var anchors: Array = []
+	var placed: Array = []
+	_fengliu_fanatic_spawn_line_groups(scene, map_px, portal_pos, anchors, placed)
+	_fengliu_fanatic_spawn_hollow_groups(scene, map_px, portal_pos, anchors, placed)
+
+
+# 传送门位置；没有传送门时用一个远点，等价于不避让
+func _fengliu_fanatic_get_portal_position() -> Vector2:
+	if _fengliu_fanatic_portal != null and is_instance_valid(_fengliu_fanatic_portal):
+		return _fengliu_fanatic_portal.global_position
+	return Vector2(-99999.0, -99999.0)
+
+
+# 图内随机锚点（四边留出 margin）
+func _fengliu_fanatic_random_anchor(margin: float, map_px: Vector2) -> Vector2:
+	return Vector2(
+		rand_range(margin, map_px.x - margin),
+		rand_range(margin, map_px.y - margin))
+
+
+# 直线 / L 形组：互不重叠，避开传送门与坑洞
+func _fengliu_fanatic_spawn_line_groups(scene: PackedScene, map_px: Vector2, portal_pos: Vector2, anchors: Array, placed: Array) -> void:
+	var margin: float = FENGLIU_FANATIC_ROCK_CELL * 1.5
+	var attempts: int = 0
+	while anchors.size() < FENGLIU_FANATIC_ROCK_LINE_GROUPS and attempts < 600:
+		attempts += 1
+		var anchor := _fengliu_fanatic_random_anchor(margin, map_px)
+		if not _fengliu_fanatic_anchor_free(anchor, anchors, FENGLIU_FANATIC_ROCK_GROUP_SPACING):
+			continue
+		var pattern: Array = _fengliu_fanatic_pick_line_or_l_pattern()
+		if _fengliu_fanatic_place_pattern(scene, anchor, pattern, map_px, portal_pos, placed):
+			anchors.append(anchor)
+
+
+# 3×3 中空组：数量 2~4，中心记下来用于拦截刷怪
+func _fengliu_fanatic_spawn_hollow_groups(scene: PackedScene, map_px: Vector2, portal_pos: Vector2, anchors: Array, placed: Array) -> void:
+	var margin: float = FENGLIU_FANATIC_ROCK_CELL * 1.5
+	var target: int = randi() % (FENGLIU_FANATIC_ROCK_HOLLOW_MAX - FENGLIU_FANATIC_ROCK_HOLLOW_MIN + 1) + FENGLIU_FANATIC_ROCK_HOLLOW_MIN
+	var attempts: int = 0
+	while _fengliu_fanatic_hollow_centers.size() < target and attempts < 300:
+		attempts += 1
+		var anchor := _fengliu_fanatic_random_anchor(margin, map_px)
+		if not _fengliu_fanatic_anchor_free(anchor, anchors, FENGLIU_FANATIC_ROCK_HOLLOW_SPACING):
+			continue
+		if anchor.distance_to(portal_pos) < FENGLIU_FANATIC_ROCK_HOLLOW_PORTAL_CLEARANCE:
+			continue
+		var hollow: Array = _fengliu_fanatic_pick_hollow_pattern()
+		if _fengliu_fanatic_place_pattern(scene, anchor, hollow, map_px, portal_pos, placed):
+			anchors.append(anchor)
+			_fengliu_fanatic_hollow_centers.append(anchor)
+
+
+# 两个组锚点之间是否拉开足够距离
+func _fengliu_fanatic_anchor_free(anchor: Vector2, anchors: Array, min_dist: float) -> bool:
+	for existing in anchors:
+		if anchor.distance_to(existing) < min_dist:
+			return false
+	return true
+
+
+# 摆放一组石头：全部在图内、避开传送门与坑洞、且不与已放石头重叠
+func _fengliu_fanatic_place_pattern(scene: PackedScene, anchor: Vector2, pattern: Array, map_px: Vector2, portal_pos: Vector2, placed: Array) -> bool:
+	var cell: float = FENGLIU_FANATIC_ROCK_CELL
+	var positions: Array = []
+	for offset in pattern:
+		var pos: Vector2 = anchor + offset * cell
+		if pos.x < cell * 0.5 or pos.y < cell * 0.5:
+			return false
+		if pos.x > map_px.x - cell * 0.5 or pos.y > map_px.y - cell * 0.5:
+			return false
+		if pos.distance_to(portal_pos) < FENGLIU_FANATIC_ROCK_PORTAL_CLEARANCE:
+			return false
+		if _fengliu_fanatic_hits_hole(pos):
+			return false
+		for existing in placed:
+			if pos.distance_to(existing) < cell * 1.05:
+				return false
+		positions.append(pos)
+
+	for pos in positions:
+		var rock = scene.instance()
+		_gpe_container.add_child(rock)
+		rock.global_position = pos
+		var sprite = rock.get_node_or_null("Sprite")
+		if sprite != null:
+			sprite.rotation_degrees = rand_range(-FENGLIU_FANATIC_ROCK_ROTATION, FENGLIU_FANATIC_ROCK_ROTATION)
+		_fengliu_fanatic_rocks.append(rock)
+		placed.append(pos)
+	return true
+
+
+# 收集地图上已有的坑洞圆（中心 + 半径）
+func _fengliu_fanatic_collect_hole_circles() -> void:
+	_fengliu_fanatic_hole_circles.clear()
+	if _gpe_container == null:
+		return
+	for child in _gpe_container.get_children():
+		if child == null or not is_instance_valid(child):
+			continue
+		if not _fengliu_fanatic_is_hole_node(child):
+			continue
+		var radius: float = FENGLIU_FANATIC_HOLE_DEFAULT_RADIUS
+		var shape_node = child.get_node_or_null("CollisionShape2D")
+		if shape_node != null and shape_node.shape is CircleShape2D:
+			radius = shape_node.shape.radius
+		_fengliu_fanatic_hole_circles.append({"pos": child.global_position, "radius": radius})
+
+
+# 名字或脚本能对上坑洞就认为是洞
+func _fengliu_fanatic_is_hole_node(node) -> bool:
+	if node.name.to_lower().begins_with("hole"):
+		return true
+	var script_ref = node.get_script()
+	return script_ref != null and script_ref.resource_path.ends_with("entities/gpe/hole/hole.gd")
+
+
+# 传送门是否压到坑洞（洞半径 + 传送门自身半径）
+func _fengliu_fanatic_hits_hole_for_portal(pos: Vector2) -> bool:
+	for hole in _fengliu_fanatic_hole_circles:
+		if pos.distance_to(hole["pos"]) < hole["radius"] + FENGLIU_FANATIC_PORTAL_HOLE_CLEARANCE:
+			return true
+	return false
+
+# 石头格是否压到坑洞圈
+func _fengliu_fanatic_hits_hole(pos: Vector2) -> bool:
+	var half_cell: float = FENGLIU_FANATIC_ROCK_CELL * 0.5
+	for hole in _fengliu_fanatic_hole_circles:
+		if pos.distance_to(hole["pos"]) < hole["radius"] + half_cell:
+			return true
+	return false
+
+
+# 直线（2~4 格）或 L 形
+func _fengliu_fanatic_pick_line_or_l_pattern() -> Array:
+	if randi() % 2 == 0:
+		var line: Array = []
+		var length: int = randi() % 3 + 2
+		var horizontal: bool = randi() % 2 == 0
+		for i in length:
+			if horizontal:
+				line.append(Vector2(i, 0))
+			else:
+				line.append(Vector2(0, i))
+		return line
+	match randi() % 4:
+		0:
+			return [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)]
+		1:
+			return [Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)]
+		2:
+			return [Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]
+		_:
+			return [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1)]
+
+
+# 3×3 中空（中心留空）
+func _fengliu_fanatic_pick_hollow_pattern() -> Array:
+	return [
+		Vector2(-1, -1), Vector2(0, -1), Vector2(1, -1),
+		Vector2(-1, 0), Vector2(1, 0),
+		Vector2(-1, 1), Vector2(0, 1), Vector2(1, 1)]
+
+
+# 清掉本区域石头、中空中心与坑洞缓存
+func _fengliu_fanatic_clear_rocks() -> void:
+	for rock in _fengliu_fanatic_rocks:
+		if rock != null and is_instance_valid(rock):
+			if rock.get_parent() != null:
+				rock.get_parent().remove_child(rock)
+			rock.queue_free()
+	_fengliu_fanatic_rocks.clear()
+	_fengliu_fanatic_hollow_centers.clear()
+	_fengliu_fanatic_hole_circles.clear()
+
+
+# 中空内部不刷怪：落在中心附近或石头里的怪，就近挪到空位
+func _fengliu_fanatic_on_monster_spawned(monster) -> void:
+	if monster == null or not is_instance_valid(monster):
+		return
+	for center in _fengliu_fanatic_hollow_centers:
+		if monster.global_position.distance_to(center) < FENGLIU_FANATIC_ROCK_HOLLOW_BLOCK_RADIUS:
+			var offset: Vector2 = monster.global_position - center
+			if offset.length() < 1.0:
+				offset = Vector2(0.0, -1.0)
+			monster.global_position = center + offset.normalized() * FENGLIU_FANATIC_ROCK_HOLLOW_PUSH
+			break
+	if _fengliu_fanatic_is_spawn_position_free(monster.global_position):
+		return
+	var origin: Vector2 = monster.global_position
+	for radius in FENGLIU_FANATIC_ROCK_FREE_RADII:
+		for step in 16:
+			var angle: float = TAU * step / 16.0
+			var candidate: Vector2 = origin + Vector2(cos(angle), sin(angle)) * radius
+			if _fengliu_fanatic_is_spawn_position_free(candidate):
+				monster.global_position = candidate
+				return
+
+
+# 落点是否避开石头与中空中心
+func _fengliu_fanatic_is_spawn_position_free(pos: Vector2) -> bool:
+	var half: float = FENGLIU_FANATIC_ROCK_CELL * 0.5
+	for rock in _fengliu_fanatic_rocks:
+		if rock == null or not is_instance_valid(rock):
+			continue
+		if abs(pos.x - rock.global_position.x) < half and abs(pos.y - rock.global_position.y) < half:
+			return false
+	for center in _fengliu_fanatic_hollow_centers:
+		if pos.distance_to(center) < FENGLIU_FANATIC_ROCK_HOLLOW_BLOCK_RADIUS:
+			return false
+	return true
 
 
 # 清零狂热（本体层 + 临时层 + 缓存）
@@ -1443,6 +1715,7 @@ func _fengliu_fanatic_start_extra_time(player) -> void:
 		_fengliu_fanatic_extra_timer.start(extra_duration)
 		_fengliu_fanatic_setup_extra_spawner(target_zone, extra_duration)
 		_fengliu_fanatic_zone_swapped = true
+		_fengliu_fanatic_spawn_rocks()
 	else:
 		_fengliu_fanatic_extra_timer.start(extra_duration)
 
@@ -1674,6 +1947,7 @@ func _fengliu_fanatic_on_extra_timeout() -> void:
 
 # 再次进入传送门：提前结束额外计时、还原区域并关闭传送门
 func _fengliu_fanatic_finish_return() -> void:
+	_fengliu_fanatic_clear_rocks()
 	_fengliu_fanatic_extra_active = false
 	_fengliu_fanatic_clear_extra_spawner()
 	if _fengliu_fanatic_extra_timer != null:
@@ -1706,6 +1980,7 @@ func _fengliu_fanatic_finish_return() -> void:
 
 # 波次结束/玩家死亡时中止额外计时（波次本身已结束，不再恢复计时）
 func _fengliu_fanatic_abort_extra() -> void:
+	_fengliu_fanatic_clear_rocks()
 	if _fengliu_fanatic_portal != null and is_instance_valid(_fengliu_fanatic_portal):
 		_fengliu_fanatic_portal.queue_free()
 	_fengliu_fanatic_portal = null
