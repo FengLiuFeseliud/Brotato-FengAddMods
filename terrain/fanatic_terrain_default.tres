@@ -1,0 +1,26 @@
+[gd_resource type="Resource" load_steps=3 format=2]
+
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/terrain/terrain_data.gd" type="Script" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/obstacles/fengliu_rock.tscn" type="PackedScene" id=2]
+
+[resource]
+script = ExtResource( 1 )
+terrain_id = "fanatic_default"
+weight = 1.0
+rock_scene = ExtResource( 2 )
+cell_size = 72.0
+rock_rotation = 12.0
+portal_clearance = 150.0
+formations = [ {
+"kind": 0,
+"count_min": 10,
+"count_max": 10,
+"spacing": 280.0,
+"portal_clearance": 150.0
+}, {
+"kind": 1,
+"count_min": 2,
+"count_max": 4,
+"spacing": 320.0,
+"portal_clearance": 260.0
+} ]

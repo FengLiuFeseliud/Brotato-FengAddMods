@@ -1,0 +1,12 @@
+[gd_resource type="Resource" load_steps=2 format=2]
+
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/terrain/terrain_data.gd" type="Script" id=1]
+
+[resource]
+script = ExtResource( 1 )
+terrain_id = "empty"
+weight = 1.0
+cell_size = 72.0
+rock_rotation = 8.0
+portal_clearance = 360.0
+formations = [ ]

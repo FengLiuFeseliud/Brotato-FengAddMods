@@ -1131,7 +1131,7 @@ func on_wave_end() -> void :
 			var extra_tag_count = player_data.effects[effect_fengliu_random_extra_wanted_item_tag]
 
 			for _i in extra_tag_count:
-				player_data.effects[effect_fengliu_extra_wanted_item_tag].append(Utils.get_rand_element(ItemService.fengliu_get_all_item_tags()))
+				player_data.effects[effect_fengliu_extra_wanted_item_tag].append(Utils.get_rand_element(ItemService.fengliu_all_item_tags))
 
 	_restart_wave = false
 

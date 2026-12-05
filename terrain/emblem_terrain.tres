@@ -1,0 +1,22 @@
+[gd_resource type="Resource" load_steps=3 format=2]
+
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/terrain/terrain_data.gd" type="Script" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/obstacles/fengliu_rock.tscn" type="PackedScene" id=2]
+
+[resource]
+script = ExtResource( 1 )
+terrain_id = "emblem"
+weight = 2.0
+rock_scene = ExtResource( 2 )
+cell_size = 72.0
+rock_rotation = 10.0
+portal_clearance = 320.0
+formations = [ {
+"count_max": 1,
+"count_min": 1,
+"kind": 2,
+"portal_clearance": 320.0,
+"required": true,
+"scale": 1.15,
+"spacing": 600.0
+} ]

@@ -31,7 +31,8 @@ func fengliu_roll_effect(player_index: int):
 	for tag in RunData.get_player_effect(custom_key_hash, player_index):
 		taken[str(tag)] = true
 
-	var all_tags := ItemService.fengliu_get_all_item_tags()
+	# 全部标签来自道具数据（含其他 mod 的道具），_ready 时已收集成列表
+	var all_tags: Array = ItemService.fengliu_all_item_tags
 	if all_tags.size() == 0:
 		return
 

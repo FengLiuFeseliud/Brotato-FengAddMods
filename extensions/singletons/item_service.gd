@@ -77,36 +77,6 @@ var fengliu_unique_set_hash = Keys.generate_hash("set_fengliu_unique")
 var _fengliu_unique_weapons: Array = []
 
 
-# ============================================================
-# 全部道具标签
-#   遍历所有已注册道具（含其他 mod 的道具）收集 tags，
-#   新增道具/标签自动生效；本 mod 的自定义主属性没有
-#   对应道具标签，额外补上，保证「所需标签」重随不会空池。
-# ============================================================
-func fengliu_get_all_item_tags() -> Array:
-	var tags := []
-	var seen := {}
-
-	for item_data in get_items():
-		if item_data == null or item_data.tags == null:
-			continue
-
-		for item_tag in item_data.tags:
-			if item_tag == "" or seen.has(item_tag):
-				continue
-
-			seen[item_tag] = true
-			tags.push_back(item_tag)
-
-	for extra_tag in RunData.FENGLIU_EXTRA_PRIMARY_STAT_KEYS:
-		if seen.has(extra_tag):
-			continue
-
-		seen[extra_tag] = true
-		tags.push_back(extra_tag)
-
-	return tags
-
 var fengliu_damage_upgrade_hash = Keys.generate_hash("fengliu_icon_damage_upgrade")
 var fengliu_hp_upgrade_hash = Keys.generate_hash("fengliu_icon_hp_upgrade")
 
@@ -131,6 +101,11 @@ var need_reroll_effect = [
 # 全部升级项 id 哈希缓存
 var _all_upgrade_ids = {}
 
+
+# 全部道具标签
+var fengliu_all_item_tags: Array = []
+
+
 # 原生内容是否已注册
 var _fengliu_content_registered := false
 
@@ -144,6 +119,8 @@ func _ready():
         fengliu_upgrades_pools[Keys.generate_hash(key)] = pool
 
     _fengliu_register_all_content()
+    # 内容注册完后收集一次全部道具标签，供「所需标签」重随直接使用
+    fengliu_rebuild_all_item_tags()
 
 
 func _enter_tree() -> void:
@@ -335,6 +312,27 @@ func _fengliu_collect_effect_script_paths(dir_path: String) -> Array:
 
 	script_paths.sort()
 	return script_paths
+
+
+func invalidate_items_cache() -> void :
+	.invalidate_items_cache()
+	fengliu_rebuild_all_item_tags()
+
+
+func fengliu_rebuild_all_item_tags() -> void :
+	fengliu_all_item_tags.clear()
+	var seen := {}
+
+	for item_data in get_items():
+		if item_data == null or item_data.tags == null:
+			continue
+
+		for item_tag in item_data.tags:
+			if item_tag == "" or seen.has(item_tag):
+				continue
+
+			seen[item_tag] = true
+			fengliu_all_item_tags.push_back(item_tag)
 
 
 # 计算动态概率

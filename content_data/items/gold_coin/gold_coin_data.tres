@@ -23,5 +23,5 @@ is_cursed = false
 curse_factor = 0.0
 max_nb = -1
 item_appearances = [  ]
-tags = [ "stat_harvesting" ]
+tags = [ "stat_harvesting", "stat_fengliu_fanatic" ]
 required_dlc_stat = "fengliu_fanatic"
