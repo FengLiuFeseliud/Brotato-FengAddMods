@@ -31,7 +31,6 @@ func fengliu_persist_var_names() -> Array:
 	return ["wave_enemy_x", "wave_enemy_y", "wave_enemy_x_id", "wave_enemy_y_id"]
 
 
-
 # 是否已经有预报数据
 func fengliu_has_roll_data() -> bool:
 	return wave_enemy_x_id != "" and wave_enemy_y_id != ""

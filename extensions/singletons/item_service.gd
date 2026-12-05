@@ -1836,13 +1836,17 @@ func fengliu_apply_shop_item_count_price(items_data: Array, player_index: int) -
 
 # 商店刷新重随：预报类效果 + 套装武器替换
 func fengliu_roll_shop_rerolls(items_data: Array, player_index: int) -> void :
-	for entry in items_data:
+	for entry_index in items_data.size():
+		var entry = items_data[entry_index]
 		if entry == null or entry[0] == null:
 			continue
 		var item = entry[0]
 		if item.effects == null:
 			continue
-		for effect in item.effects:
+
+		var new_effects = null
+		for effect_index in item.effects.size():
+			var effect = item.effects[effect_index]
 			if effect == null:
 				continue
 			# 未生成哈希时按 custom_key 补算
@@ -1850,8 +1854,20 @@ func fengliu_roll_shop_rerolls(items_data: Array, player_index: int) -> void :
 				effect.custom_key_hash = Keys.generate_hash(effect.custom_key)
 			if not _fengliu_effect_needs_reroll(effect):
 				continue
-			if effect.has_method("fengliu_roll_effect"):
-				effect.fengliu_roll_effect(player_index)
+			if not effect.has_method("fengliu_roll_effect"):
+				continue
+				
+			# 惰性复制：只复制确实需要重随的效果
+			if new_effects == null:
+				new_effects = item.effects.duplicate()
+			var rolled_effect = effect.duplicate()
+			rolled_effect.fengliu_roll_effect(player_index)
+			new_effects[effect_index] = rolled_effect
+
+		if new_effects != null:
+			var new_item = item.duplicate()
+			new_item.effects = new_effects
+			items_data[entry_index] = [new_item, entry[1]]
 
 	fengliu_roll_set_weapon_in_shop_data(items_data, player_index)
 

@@ -420,41 +420,6 @@ func fengliu_normalize_effect_values(value):
 	return value
 
 
-# 兜底：给道具里「需要重随但还没有数据」的效果补一次 roll
-# 正式版（Steam）里 base_shop.gd 扩展装不上，预报类效果需要在这里自愈，
-# 否则天气预报 / 定向训练 会一直显示成 ?
-func fengliu_ensure_item_roll(item, player_index: int) -> void :
-	if item == null or player_index < 0:
-		return
-	if player_index >= players_data.size():
-		return
-
-	var item_effects = item.get("effects")
-	if item_effects == null or not item_effects is Array:
-		return
-
-	for effect in item_effects:
-		if effect == null or not (effect is Effect):
-			continue
-
-		# 未生成哈希时按 custom_key 补算
-		if effect.custom_key_hash == Keys.empty_hash and effect.custom_key != "":
-			effect.custom_key_hash = Keys.generate_hash(effect.custom_key)
-
-		# 只处理需要重随的效果
-		if not fengliu_need_reroll_effect.has(effect.custom_key_hash):
-			continue
-
-		if not effect.has_method("fengliu_roll_effect"):
-			continue
-
-		# 已经有数据的不重复 roll
-		if effect.has_method("fengliu_has_roll_data") and effect.fengliu_has_roll_data():
-			continue
-			
-		effect.fengliu_roll_effect(player_index)
-
-
 # 扩展新局 / 重开：effects 全新重建
 func reset(restart: bool = false) -> void :
 	# 清空上一局的波次强度统计，避免新局误判高质量波次 / _high_wave_count 跨局累加

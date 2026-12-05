@@ -15,12 +15,8 @@ const FENGLIU_PAY_BY_CURRENCY = 3   # RunData.remove_currency 会扣属性（不
 
 
 func set_shop_items(items_data: Array) -> void :
-	# 兜底补 roll：预报类效果即使没人刷新也会自愈
+	# 兜底补 roll 
 	var original: Array = items_data
-	for entry in items_data:
-		if entry == null or entry[0] == null:
-			continue
-		RunData.fengliu_ensure_item_roll(entry[0], player_index)
 
 	items_data = fengliu_apply_shop_modifications(items_data)
 
