@@ -299,7 +299,7 @@ EFFECT_THRUST_BARRAGE,Every {0} attacks: continuously thrusts for {1} seconds at
 EFFECT_TRACKING_PROJECTILE_TEXT,This weapon's projectiles track enemies,此武器投掷物会进行追踪
 EFFECT_TREE_DROP_DOUBLE_VALUE,{0} % Double Tree Drops,{0} %树木掉落消耗品翻倍
 EFFECT_TREE_VALUE,Gain {0} Trees,增加{0}点树木
-EFFECT_TURRET_COPY,"Structures have a {0} ({2}) chance to copy themselves upon killing a target",构筑物击杀锁定目标后有{0}（{2}）概率复制自身
+EFFECT_BUILDER_TURRET_COPY,"Builder's Turrets have a {0} ({2}) chance to copy themselves upon killing a target",建造炮台击杀锁定目标后有{0}（{2}）概率复制自身
 EFFECT_TURRET_PRIORITY_ATTACK_HIGHEST_HP,"Structures prioritize attacking the target with the highest health within range",构筑物优先攻击范围内生命值最高的目标
 EFFECT_TWO_HAND_WEAPON_SLOT_LIMIT,Only has two hands (so can only hold two weapons),只有两只手所以只拿两个武器
 EFFECT_UNIVERSAL_PULL_METEOR,"When health is full, consumes health down to 1 HP to summon a meteor. Fall time is based on the weapon's attack speed. On landing it explodes with a diameter equal to the weapon's range, leaves a fire zone, and the explosion damage equals the weapon's panel damage.",在血量全满时，消耗血量至1点召唤陨石，落下时长为武器攻速，陨石落下后造成直径为武器范围的爆炸并留下火圈，爆炸伤害与武器面板一致

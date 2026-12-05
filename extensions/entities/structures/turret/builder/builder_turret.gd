@@ -7,10 +7,72 @@ var _fengliu_action_scheduler = null
 var _fengliu_attack_id: int = 0
 
 
+var effect_fengliu_builder_turret_copy = Keys.generate_hash("fengliu_builder_turret_copy")
+
+
+# 复制所需数据与效果条目
+var _fengliu_copy_effects = []
+var _fengliu_copy_data = null
+
+
+func fengliu_init_copy_effects() -> void:
+	_fengliu_copy_effects.clear()
+	if player_index < 0:
+		return
+
+	for effect in RunData.get_player_effect(effect_fengliu_builder_turret_copy, player_index):
+		if effect is Array and effect.size() >= 3:
+			_fengliu_copy_effects.append(effect)
+
+
+func fengliu_try_copy_turret(target: Node) -> void:
+	if _fengliu_copy_effects.size() == 0 or _fengliu_copy_data == null:
+		return
+
+	var main_scene = get_tree().current_scene
+	if main_scene == null or main_scene.get("_entity_spawner") == null:
+		return
+	var spawner = main_scene.get("_entity_spawner")
+
+	var scene = _fengliu_copy_data.get("scene")
+	if scene == null:
+		return
+
+	# 同一目标同帧只判定一次
+	var current_frame = Engine.get_physics_frames()
+	if target.has_meta("fengliu_builder_turret_copy_frame") and target.get_meta("fengliu_builder_turret_copy_frame") == current_frame:
+		return
+	target.set_meta("fengliu_builder_turret_copy_frame", current_frame)
+
+	# 逐个效果判定，成功一次即复制一座
+	for effect in _fengliu_copy_effects:
+		var stat_count = Utils.get_stat(effect[0], player_index)
+		var chance = (float(effect[1]) + stat_count * (float(effect[2]) / 100.0)) / 100.0
+		if chance <= 0.0 or not Utils.get_chance_success(min(chance, 1.0)):
+			continue
+
+		var pos = spawner.get_spawn_pos_in_area(target.global_position, 100)
+		var request = SpawnRequest.new(EntityType.STRUCTURE, scene, pos)
+		request.data = _fengliu_copy_data
+		spawner.queues_to_spawn_structures[player_index].push_back(request)
+		return
+
+
+func on_target_died(target: Node, _args: Entity.DieArgs) -> void:
+	.on_target_died(target, _args)
+	fengliu_try_copy_turret(target)
+
+
 # 扩展设置炮塔数据：base 内部先写 _current_weapon_ref，再调用父级 set_data
 func set_data(data: Resource) -> void:
 	.set_data(data)
 	fengliu_sync_turret_actions()
+	_fengliu_copy_data = data
+	fengliu_init_copy_effects()
+
+
+func _ready() -> void:
+	._ready()
 
 
 # ============================================================
@@ -163,7 +225,6 @@ func _fengliu_on_turret_action_projectile_hit(thing_hit, damage_dealt, projectil
 	for action in actions:
 		if action != null and is_instance_valid(action):
 			action.fengliu_on_projectile_hit(thing_hit, damage_dealt, projectile)
-
 
 
 # ---- ranged_action 宿主接口 ----
