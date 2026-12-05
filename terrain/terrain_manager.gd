@@ -17,7 +17,8 @@ const HOLLOW_PUSH := 120.0
 const FREE_RADII := [96.0, 160.0, 224.0, 288.0]
 const GROUP_SPACING := 280.0
 const GROUP_SPACING_ATTEMPTS := 600
-const ROCK_SPACING_FACTOR := 1.05
+# 石头之间不留额外间隔：只要贴图（72x72，与 cell 等宽）不重叠即可
+const ROCK_SPACING_FACTOR := 1.0
 
 var container: Node = null
 var current_terrain = null

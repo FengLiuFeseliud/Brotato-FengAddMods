@@ -22,13 +22,30 @@ const EMBLEM_RING_RADIUS := 2.4
 
 
 static func pick_pattern(kind: int) -> Array:
+	var pattern: Array
 	if kind == Kind.HOLLOW:
-		return HOLLOW_PATTERN.duplicate()
-	if kind == Kind.EMBLEM:
-		return _build_emblem()
-	if kind == Kind.CAPYBARA:
-		return _build_capybara()
-	return _pick_line_or_l()
+		pattern = HOLLOW_PATTERN.duplicate()
+	elif kind == Kind.EMBLEM:
+		pattern = _build_emblem()
+	elif kind == Kind.CAPYBARA:
+		pattern = _build_capybara()
+	else:
+		pattern = _pick_line_or_l()
+	return _dedupe_cells(pattern)
+
+
+# 任意两块石头中心距不小于 1 格（石头贴图与格同宽），保证材质不重叠
+static func _dedupe_cells(cells: Array) -> Array:
+	var result: Array = []
+	for cell in cells:
+		var ok := true
+		for kept in result:
+			if cell.distance_to(kept) < 1.0:
+				ok = false
+				break
+		if ok:
+			result.append(cell)
+	return result
 
 
 static func is_hollow(kind: int) -> bool:
@@ -58,14 +75,14 @@ static func _build_emblem() -> Array:
 	# 左右镜像的三层羽毛
 	for side in [-1.0, 1.0]:
 		_append_feather(cells, side, Vector2(3.3, -0.9), Vector2(7.0, -2.9), 5)
-		_append_feather(cells, side, Vector2(3.5, 0.2), Vector2(6.2, -0.5), 4)
-		_append_feather(cells, side, Vector2(3.5, 1.3), Vector2(5.6, 1.5), 3)
-	# 底部尖刺 + 顶部小刺（中轴对称）
+		_append_feather(cells, side, Vector2(3.5, 0.2), Vector2(6.5, -0.4), 4)
+		_append_feather(cells, side, Vector2(3.5, 1.3), Vector2(5.5, 1.3), 3)
+	# 底部尖刺 + 顶部小刺（中轴对称，间距不小于 1 格）
 	cells.append_array([
-		Vector2(0.0, 2.8), Vector2(0.0, 3.6), Vector2(0.0, 4.4),
-		Vector2(0.8, 3.3), Vector2(-0.8, 3.3),
-		Vector2(0.0, -3.2), Vector2(0.0, -4.0),
-		Vector2(0.8, -3.4), Vector2(-0.8, -3.4),
+		Vector2(0.0, 3.6), Vector2(0.0, 4.6),
+		Vector2(0.9, 4.1), Vector2(-0.9, 4.1),
+		Vector2(0.0, -3.4), Vector2(0.0, -4.4),
+		Vector2(0.9, -3.9), Vector2(-0.9, -3.9),
 	])
 	return cells
 
