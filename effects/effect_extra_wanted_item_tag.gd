@@ -31,12 +31,16 @@ func fengliu_roll_effect(player_index: int):
 	for tag in RunData.get_player_effect(custom_key_hash, player_index):
 		taken[str(tag)] = true
 
-	if taken.size() >= RunData.all_item_tags.size():
-		roll_tags = Utils.get_rand_element(RunData.all_item_tags)
+	var all_tags := ItemService.fengliu_get_all_item_tags()
+	if all_tags.size() == 0:
+		return
+
+	if taken.size() >= all_tags.size():
+		roll_tags = Utils.get_rand_element(all_tags)
 		return
 
 	while true:
-		roll_tags = Utils.get_rand_element(RunData.all_item_tags)
+		roll_tags = Utils.get_rand_element(all_tags)
 		if not taken.has(roll_tags):
 			break
 

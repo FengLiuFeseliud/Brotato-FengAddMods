@@ -76,6 +76,37 @@ var fengliu_wanted_item_tag_chance_hash = Keys.generate_hash("fengliu_wanted_ite
 var fengliu_unique_set_hash = Keys.generate_hash("set_fengliu_unique")
 var _fengliu_unique_weapons: Array = []
 
+
+# ============================================================
+# 全部道具标签
+#   遍历所有已注册道具（含其他 mod 的道具）收集 tags，
+#   新增道具/标签自动生效；本 mod 的自定义主属性没有
+#   对应道具标签，额外补上，保证「所需标签」重随不会空池。
+# ============================================================
+func fengliu_get_all_item_tags() -> Array:
+	var tags := []
+	var seen := {}
+
+	for item_data in get_items():
+		if item_data == null or item_data.tags == null:
+			continue
+
+		for item_tag in item_data.tags:
+			if item_tag == "" or seen.has(item_tag):
+				continue
+
+			seen[item_tag] = true
+			tags.push_back(item_tag)
+
+	for extra_tag in RunData.FENGLIU_EXTRA_PRIMARY_STAT_KEYS:
+		if seen.has(extra_tag):
+			continue
+
+		seen[extra_tag] = true
+		tags.push_back(extra_tag)
+
+	return tags
+
 var fengliu_damage_upgrade_hash = Keys.generate_hash("fengliu_icon_damage_upgrade")
 var fengliu_hp_upgrade_hash = Keys.generate_hash("fengliu_icon_hp_upgrade")
 
