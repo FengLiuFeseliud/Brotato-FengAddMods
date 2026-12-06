@@ -198,16 +198,21 @@ func collect_hole_circles() -> void:
 		hole_circles.append({"pos": child.global_position, "radius": radius})
 
 
+# 先抽概率低于 100 的地形，都没抽中时再从 100 的地形里兜底选一个
 func _pick_terrain():
-	var total := 0.0
+	var candidates: Array = []
+	var fallbacks: Array = []
 	for terrain in terrains:
-		total += max(0.01, float(terrain.weight))
-	var roll := rand_range(0.0, total)
-	for terrain in terrains:
-		roll -= max(0.01, float(terrain.weight))
-		if roll <= 0.0:
-			return terrain
-	return terrains[0]
+		var chance: int = clamp(int(terrain.probability), 0, 100)
+		if chance >= 100:
+			fallbacks.append(terrain)
+		elif chance > 0 and rand_range(0.0, 100.0) < float(chance):
+			candidates.append(terrain)
+	if not candidates.empty():
+		return candidates[randi() % candidates.size()]
+	if fallbacks.empty():
+		return null
+	return fallbacks[randi() % fallbacks.size()]
 
 
 # 随机挑一个不在坑洞旁的传送门候选点

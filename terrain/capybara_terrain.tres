@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource( 1 )
 terrain_id = "capybara"
-weight = 1.0
+probability = 1
 rock_scene = ExtResource( 2 )
 cell_size = 72.0
 rock_rotation = 8.0
