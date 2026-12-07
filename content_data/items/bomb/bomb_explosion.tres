@@ -1,0 +1,23 @@
+[gd_resource type="Resource" load_steps=4 format=2]
+
+[ext_resource path="res://effects/items/item_exploding_effect.gd" type="Script" id=1]
+[ext_resource path="res://projectiles/explosion.tscn" type="PackedScene" id=2]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/items/bomb/bomb_explosion_stats.tres" type="Resource" id=3]
+
+[resource]
+script = ExtResource( 1 )
+key = "fengliu_bomb_explosion"
+text_key = "EFFECT_BOMB_EXPLOSION"
+value = 1
+custom_key = ""
+storage_method = 0
+effect_sign = 3
+custom_args = [  ]
+chance = 1.0
+explosion_scene = ExtResource( 2 )
+scale = 2.0
+base_smoke_amount = 14
+sound_db_mod = -10
+stats = ExtResource( 3 )
+tracking_key = "item_bomb"
+scale_with_missing_health = false

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=3 format=2]
+
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/effects/effect_bomb.gd" type="Script" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/items/bomb/bomb_explosion.tres" type="Resource" id=2]
+
+[resource]
+script = ExtResource( 1 )
+key = "fengliu_bomb"
+text_key = "EFFECT_BOMB"
+value = 1
+custom_key = ""
+storage_method = 0
+effect_sign = 3
+custom_args = [  ]
+tracking_key = "item_bomb"
+explosion = ExtResource( 2 )

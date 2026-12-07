@@ -33,6 +33,7 @@ const FENGLIU_WHOLE_BACKGROUND = preload("res://mods-unpacked/FengLiu-FengAddMod
 
 var _fengliu_damage_meter_sync_timer: float = 0.0
 var _fengliu_shield_hud = null
+var _fengliu_bomb_hud_ready: bool = false
 var _fengliu_fanatic_hud = null
 
 
@@ -104,6 +105,7 @@ var _fengliu_fanatic_terrain = null
 func _ready() -> void :
 	fengliu_reserve_shield_space()
 	_fengliu_init_shield_hud()
+	_fengliu_init_bomb_hud()
 	fengliu_reserve_fanatic_space()
 	_fengliu_init_fanatic_hud()
 	call_deferred("_fengliu_fanatic_init")
@@ -185,6 +187,46 @@ func _fengliu_init_shield_hud() -> void:
 
 	ModLoaderLog.info("FengliuShieldHUD created under UI/HUD", "FengAddMods")
 
+
+# 在每条玩家 HUD 的护甲/护盾（hit protection）计数下方追加炸弹计数
+func _fengliu_init_bomb_hud() -> void :
+	if _fengliu_bomb_hud_ready:
+		return
+	_fengliu_bomb_hud_ready = true
+
+	var counter_script = load(
+		"res://mods-unpacked/FengLiu-FengAddMods/ui/fengliu_bomb_counter.gd"
+	)
+	if counter_script == null:
+		return
+
+	for idx in [1, 2, 3, 4]:
+		var container = get_node_or_null("UI/HUD/LifeContainerP%d" % idx)
+		if container == null:
+			continue
+		if container.get_node_or_null("FengliuBombCounter") != null:
+			continue
+		var hit_protection = container.get_node_or_null("UIHitProtection")
+		if hit_protection == null:
+			continue
+
+		var counter = hit_protection.duplicate()
+		counter.name = "FengliuBombCounter"
+		counter.set_script(counter_script)
+		counter.anchor_left = 0.0
+		counter.anchor_top = 0.0
+		counter.anchor_right = 0.0
+		counter.anchor_bottom = 0.0
+		counter.margin_left = 0.0
+		counter.margin_top = 0.0
+		counter.margin_right = 0.0
+		counter.margin_bottom = 0.0
+		counter.rect_min_size = Vector2(0, 64)
+		counter.player_index = idx - 1
+		container.add_child(counter)
+		container.move_child(counter, hit_protection.get_index() + 1)
+
+
 # 在每条玩家 HUD 的经验条下方插入占位，给狂热小条腾出空间
 func fengliu_reserve_fanatic_space() -> void :
 	for idx in [1, 2, 3, 4]:
@@ -259,6 +301,7 @@ func _on_EntitySpawner_players_spawned(players: Array) -> void :
 
 	if _fengliu_shield_hud == null or not is_instance_valid(_fengliu_shield_hud):
 		_fengliu_init_shield_hud()
+	_fengliu_init_bomb_hud()
 
 	var text_manager = _floating_text_manager
 	for player in _players:

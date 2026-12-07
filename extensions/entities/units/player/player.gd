@@ -36,6 +36,8 @@ var effect_fengliu_hold_attract_nearby_consumables_hash = Keys.generate_hash("fe
 var effect_fengliu_mutation_fruit_extra_mutation = Keys.generate_hash("fengliu_mutation_fruit_extra_mutation")
 var effect_fengliu_acid_puddle_reverse: int = Keys.generate_hash("fengliu_acid_puddle_reverse")
 var effect_fengliu_below_hp: int = Keys.generate_hash("fengliu_below_hp")
+var effect_fengliu_bomb: int = Keys.generate_hash("fengliu_bomb")
+var effect_fengliu_bomb_explosion: int = Keys.generate_hash("fengliu_bomb_explosion")
 
 
 var fengliu_shield_hash: int = Keys.generate_hash("stat_fengliu_shield")
@@ -50,6 +52,7 @@ var fengliu_item_plastic_candy_jar_hash = Keys.generate_hash("item_plastic_candy
 
 
 var _max_hit_protection = 0
+var _fengliu_bomb_used: int = 0
 var _regen_hit_protection_timer = null
 var _player_ui = null
 var _regen_hit_protection = []
@@ -297,6 +300,133 @@ func enable_hurtbox() -> void:
         return
 
     .enable_hurtbox()
+
+
+func fengliu_get_bomb_count() -> int:
+    var effects = RunData.get_player_effects(player_index)
+    if not effects.has(effect_fengliu_bomb):
+        return 0
+
+    var stored = effects[effect_fengliu_bomb]
+    var total: int = 0
+    if stored is Array:
+        for entry in stored:
+            if entry is Object:
+                total += int(entry.get("value"))
+            else:
+                total += int(entry)
+    else:
+        total = int(stored)
+    return int(max(0, total - _fengliu_bomb_used))
+
+
+func fengliu_can_trigger_bomb() -> bool:
+    if dead:
+        return false
+
+    if not RunData.is_coop_run and player_index != 0:
+        return false
+
+    if not RunData.wave_in_progress:
+        return false
+
+    if get_tree().paused:
+        return false
+
+    return fengliu_get_bomb_count() > 0
+
+
+# 当前玩家对应的输入设备（非合作模式返回 -1，用未加后缀的动作）
+func fengliu_get_bomb_device() -> int:
+    if not RunData.is_coop_run:
+        return -1
+
+    if player_index < 0 or player_index >= CoopService.connected_players.size():
+        return -1
+
+    return int(CoopService.connected_players[player_index][0])
+
+
+# 多名键盘玩家共用空格时，同一帧只让一位玩家消耗炸弹
+func fengliu_claim_shared_bomb_key() -> bool:
+    if not RunData.is_coop_run:
+        return false
+
+    if fengliu_get_bomb_device() < CoopService.KEYBOARD_REMAPPED_DEVICE_ID:
+        return false
+
+    var scene = Utils.get_scene_node()
+    if scene == null:
+        return false
+
+    var frame := Engine.get_physics_frames()
+    if int(scene.get_meta("fengliu_bomb_claim_frame", -1)) == frame:
+        return true
+
+    scene.set_meta("fengliu_bomb_claim_frame", frame)
+    return false
+
+
+# 炸弹键位
+func _input(event: InputEvent) -> void :
+    if not (event is InputEventKey or event is InputEventJoypadButton):
+        return
+
+    if not event.is_pressed():
+        return
+
+    if event is InputEventKey and event.echo:
+        return
+
+    if not fengliu_can_trigger_bomb():
+        return
+
+    var action := "fengliu_bomb"
+    var device := fengliu_get_bomb_device()
+    if device >= 0:
+        action = "fengliu_bomb_%d" % device
+
+    if not event.is_action_pressed(action):
+        return
+
+    if fengliu_claim_shared_bomb_key():
+        return
+
+    fengliu_use_bomb()
+
+
+func fengliu_use_bomb() -> void:
+    _fengliu_bomb_used += 1
+    
+    if not RunData.get_player_effects(player_index).has(effect_fengliu_bomb_explosion):
+        return
+
+    fengliu_spawn_bomb_entity()
+
+
+func fengliu_spawn_bomb_entity() -> void:
+    var scene = Utils.get_scene_node()
+    if scene == null:
+        RunData.handle_explode_effect(effect_fengliu_bomb_explosion, global_position, player_index)
+        return
+
+    var bomb_scene = scene.get_meta("fengliu_bomb_entity_scene", null)
+    if bomb_scene == null:
+        bomb_scene = load("res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/bomb/bomb_entity.tscn")
+        scene.set_meta("fengliu_bomb_entity_scene", bomb_scene)
+
+    if bomb_scene == null:
+        RunData.handle_explode_effect(effect_fengliu_bomb_explosion, global_position, player_index)
+        return
+
+    var bomb_entity = bomb_scene.instance()
+    bomb_entity.set("player_index", player_index)
+    bomb_entity.set("explosion_key", effect_fengliu_bomb_explosion)
+    scene.add_child(bomb_entity)
+    var bomb_node = bomb_entity as Node2D
+    if bomb_node != null:
+        bomb_node.global_position = global_position + Vector2(0, 10)
+
 
 
 # 扩展受伤防护
