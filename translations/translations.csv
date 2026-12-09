@@ -434,3 +434,5 @@ EFFECT_BOMB,"Gain +{0} bombs. After a bomb is dropped, it explodes after 0.5s, d
 {3}","获得{0}枚炸弹，丢下一枚炸弹后，0.5秒爆炸对周围敌人造成{1}（{2}）伤害
 {3}"
 EFFECT_BOMB_HINT,"Press [Space] (or [X] on a gamepad) to drop a bomb",按空格键（手柄 X 键）丢下炸弹
+ITEM_MARIGOLD,Marigold,金盏花
+EFFECT_MARIGOLD,"Summons a Marigold that produces Meca Parts every 20s on the Meca evolution line, Mutation Fruits every 20s on the Mutation evolution line, or 20 materials every {0}s when no evolution line is chosen",召唤一株金盏花，每{0}秒产出1个机械零件/变异果，未选择进化线时产出20材料
