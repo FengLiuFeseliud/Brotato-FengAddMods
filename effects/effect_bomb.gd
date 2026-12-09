@@ -65,13 +65,18 @@ func unapply(player_index: int) -> void:
 
 
 func get_args(player_index: int) -> Array:
-	# 数量 + 爆炸伤害 + 缩放图标（爆炸资源缺失时只显示数量）
 	var result: Array = ["[color=lime]%s[/color]" % str(value)]
+	var damage_text = ""
+	var scaling_text = ""
 
 	if explosion != null and explosion.has_method("get_args"):
 		var explosion_args: Array = explosion.get_args(player_index)
 		if explosion_args.size() >= 3:
-			result.push_back(explosion_args[1])
-			result.push_back(explosion_args[2])
+			damage_text = str(explosion_args[1])
+			scaling_text = str(explosion_args[2])
 
+	result.push_back(damage_text)
+	result.push_back(scaling_text)
+	# 第三行：灰色按键说明（单独一条翻译，方便改键位文案）
+	result.push_back("[color=#9a9a9a]" + Text.text("EFFECT_BOMB_HINT") + "[/color]")
 	return result

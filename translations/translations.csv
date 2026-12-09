@@ -430,5 +430,7 @@ CHOSEN,The Chosen One,天选者
 EFFECT_FENGLIU_TWO_WEAPONS_LIMIT,You can only equip 2 weapons,同时仅能装备2把武器
 EFFECT_FENGLIU_STAT_GAINS_UP,{0} modifications are increased by {1},{0}的修改增加{1}
 ITEM_BOMB,Bomb,炸弹
-EFFECT_BOMB,"Gain +{0} bombs. When you take damage, spend 1 bomb to negate it and explode, dealing {1} ({2}) damage to nearby enemies.",获得{0}枚炸弹。受到伤害时消耗1枚炸弹抵消该次伤害并引爆，对周围敌人造成{1}（{2}）伤害。
-EFFECT_BOMB_EXPLOSION,"When you take damage, spend 1 bomb to negate the damage and explode, dealing {1} ({2}) damage to nearby enemies.",受到伤害时消耗1枚炸弹抵消该次伤害并引爆，对周围敌人造成{1}（{2}）伤害。
+EFFECT_BOMB,"Gain +{0} bombs. After a bomb is dropped, it explodes after 0.5s, dealing {1} ({2}) damage to nearby enemies.
+{3}","获得{0}枚炸弹，丢下一枚炸弹后，0.5秒爆炸对周围敌人造成{1}（{2}）伤害
+{3}"
+EFFECT_BOMB_HINT,"Press [Space] (or [X] on a gamepad) to drop a bomb",按空格键（手柄 X 键）丢下炸弹
