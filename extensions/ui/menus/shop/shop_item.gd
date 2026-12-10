@@ -9,6 +9,9 @@ var material_ui_icon = load("res://items/materials/material_ui.png")
 var effect_fengliu_stats_stop = Keys.generate_hash("fengliu_stats_stop")
 var effect_fengliu_shop_item_count = Keys.generate_hash("fengliu_shop_item_count")
 var effect_fengliu_temporary_stats_stop = Keys.generate_hash("fengliu_temporary_stats_stop")
+var effect_fengliu_barter_purchases = Keys.generate_hash("fengliu_barter_purchases")
+var effect_fengliu_barter_same_tier = Keys.generate_hash("fengliu_barter_same_tier")
+
 var fengliu_item_gold_value = 0 # 道具材料原价（hp_shop 会把 value 改成 ÷20 后的血量价）
 
 
@@ -46,9 +49,66 @@ func fengliu_temporary_stats_stop():
     _fengliu_stats_shop_item_icon(stats_hash, RunData.fengliu_get_stat_ratios_from_price(stats_hash))
 
 
+# 以物换物：本格待换道具的 id 记在商品数据上，同一波内刷新保持同一件
+func fengliu_get_barter_id() -> int:
+    if item_data == null:
+        return 0
+
+    return int(item_data.get_meta("fengliu_barter_id", 0))
+
+
+func fengliu_set_barter_id(barter_id: int) -> void :
+    if item_data != null:
+        item_data.set_meta("fengliu_barter_id", barter_id)
+
+
+# 以物换物同品阶：本格是否要换成与待换道具同品阶的随机商品
+func fengliu_is_barter_same_tier_active() -> bool:
+    return RunData.get_player_effect(effect_fengliu_barter_same_tier, player_index).size() > 0
+
+
+# 以物换物：本格用来支付的道具。不适用时返回 null
+func fengliu_get_barter_item():
+    if item_data == null:
+        return null
+
+    # 普通道具与角色商品可以用已有道具支付，武器 / meca 维持原逻辑
+    var category = item_data.get_category()
+    if (category != Category.ITEM and category != Category.CHARACTER) or item_data.is_meca:
+        fengliu_set_barter_id(0)
+        return null
+
+    if RunData.get_player_effect(effect_fengliu_barter_purchases, player_index) <= 0:
+        fengliu_set_barter_id(0)
+        return null
+
+    var candidates = RunData.fengliu_get_barter_candidates(player_index)
+    if candidates.empty():
+        fengliu_set_barter_id(0)
+        return null
+
+    # 已选定的道具只要还在身上就保持不变，避免刷新时重新随机
+    var saved_id = fengliu_get_barter_id()
+    if saved_id != 0:
+        for candidate in candidates:
+            if candidate.my_id_hash == saved_id:
+                return candidate
+
+    var picked = Utils.get_rand_element(candidates)
+    fengliu_set_barter_id(picked.my_id_hash)
+    return picked
+
+
 # 属性代付显示
 func _fengliu_refresh_pay_display() -> void:
     if item_data == null:
+        return
+
+    # 以物换物优先级最高：价格直接换成“将被消耗的已有道具”图标
+    var barter_item = fengliu_get_barter_item()
+    if barter_item != null and barter_item.icon != null:
+        _button.set_material_icon(barter_item.icon)
+        _button.set_value(1, 1)
         return
 
     var temporary_stats_stop_count = RunData.get_player_effect(effect_fengliu_temporary_stats_stop, player_index) 
@@ -113,8 +173,9 @@ func set_shop_item(p_item_data: ItemParentData, p_wave_value: int = RunData.curr
     fengliu_item_gold_value = fengliu_get_item_gold_value(p_item_data, p_wave_value)
 
     .set_shop_item(p_item_data, p_wave_value)
+
     _fengliu_refresh_pay_display()
-    fengliu_refresh_item_set_icon(p_item_data)
+    fengliu_refresh_item_set_icon(item_data)
 
 
 # 商店道具的物品套组图标
@@ -194,6 +255,10 @@ func change_lock_status(button_pressed: bool) -> void:
 
     if button_pressed and _fengliu_is_lock_limit_reached():
         return
-        
+
     .change_lock_status(button_pressed)
+
     _fengliu_refresh_lock_buttons()
+
+    if button_pressed and item_data != null:
+        _fengliu_refresh_pay_display()

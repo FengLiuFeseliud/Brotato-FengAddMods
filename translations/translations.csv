@@ -435,4 +435,9 @@ EFFECT_BOMB,"Gain +{0} bombs. After a bomb is dropped, it explodes after 0.5s, d
 {3}"
 EFFECT_BOMB_HINT,"Press [Space] (or [X] on a gamepad) to drop a bomb",按空格键（手柄 X 键）丢下炸弹
 ITEM_MARIGOLD,Marigold,金盏花
-EFFECT_MARIGOLD,"Summons a Marigold that produces Meca Parts every 20s on the Meca evolution line, Mutation Fruits every 20s on the Mutation evolution line, or 20 materials every {0}s when no evolution line is chosen",召唤一株金盏花，每{0}秒产出1个机械零件/变异果，未选择进化线时产出20材料
+EFFECT_MARIGOLD,"Summons a Marigold that produces Meca Parts every 20s on the Meca evolution line, Mutation Fruits every 20s on the Mutation evolution line, or 20 materials every {0}s when no evolution line is chosen",召唤一株金盏花，每{0}秒产出1个芯片/异变消耗品，未选择进化线时产出20材料
+EFFECT_BARTER_PURCHASES,"The next {0} purchases will be paid with a random owned item instead of Materials (stackable) [{1}]","后续{0}次购买将改为使用随机已有道具代替材料（可叠加） [{1}]"
+ITEM_BARTER,Barter,以物换物
+EFFECT_SHOP_BARTER_CHARGE,"When you enter the shop, for each {0} items you own, 1 of your next purchases will be paid with a random owned item instead of Materials [{1}]","进入商店时，每拥有{0}件道具，后续1次购买将改为使用随机已有道具代替材料 [{1}]"
+SECONDHAND_DEALER,Second-hand Dealer,二手贩子
+EFFECT_BARTER_SAME_TIER,"While bartering, shop items become random items of the tier of the item you pay with","商店道具会换成与待换道具同品阶的随机道具"

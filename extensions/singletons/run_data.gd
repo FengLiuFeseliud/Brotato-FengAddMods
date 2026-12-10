@@ -1905,6 +1905,26 @@ func fengliu_notify_full_shield_link(player_index: int) -> void :
 		player.fengliu_sync_full_shield_stat_link()
 
 
+# 以物换物：可作为货币的已有道具（排除 meca、角色，和会给出本效果的道具，避免自己消耗自己）
+func fengliu_get_barter_candidates(player_index: int) -> Array:
+	var candidates := []
+
+	for owned_item in get_player_items(player_index):
+		if owned_item == null or owned_item.is_meca or owned_item.get_category() == Category.CHARACTER:
+			continue
+
+		var grants_barter := false
+		for owned_effect in owned_item.effects:
+			if owned_effect != null and owned_effect.custom_key == "fengliu_barter_purchases":
+				grants_barter = true
+				break
+
+		if not grants_barter:
+			candidates.push_back(owned_item)
+
+	return candidates
+
+
 # 波次开始：锁定格道具被「诅咒锁定道具」逻辑诅咒后，同步还原其效果
 # （原 base_shop.gd 扩展 _on_tree_exited 里的逻辑；正式版该扩展装不上，改到这里）
 func fengliu_normalize_locked_shop_items() -> void :
