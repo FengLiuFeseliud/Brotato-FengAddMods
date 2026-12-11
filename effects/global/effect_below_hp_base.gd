@@ -21,6 +21,11 @@ const FENGLIU_BELOW_HP_SLOT_KEY := "fengliu_below_hp"
 export(float, 0.0, 100.0) var hp_threshold_pct := 30.0
 # 同一波内最多触发一次
 export(bool) var once_per_wave := false
+# 消耗本武器时播放的声音（留空则不播放，可在 .tres 里指到任意 AudioStream）
+export(AudioStream) var consumed_sound: AudioStream = null
+# 消耗音效音量（dB，0 = 原音量）
+export(float) var consumed_sound_volume_db := 0.0
+
 
 # 运行态（非导出字段，不写存档）
 var _fengliu_below_hp_active := false
@@ -106,6 +111,14 @@ func fengliu_below_hp_force_reset(player_index: int) -> void:
 
 	_fengliu_below_hp_last_wave = -1
 	_fengliu_below_hp_fired_wave = -1
+
+
+# 播放「消耗武器」音效：由武器在消耗瞬间调用
+func fengliu_play_consumed_sound(origin: Vector2) -> void:
+	if consumed_sound == null:
+		return
+
+	SoundManager2D.play(consumed_sound, origin, consumed_sound_volume_db)
 
 
 # 换波时清空 active 与「本波已触发」标记

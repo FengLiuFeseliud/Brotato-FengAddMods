@@ -1,6 +1,7 @@
-[gd_resource type="Resource" load_steps=2 format=2]
+[gd_resource type="Resource" load_steps=3 format=2]
 
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/effects/weapons/effect_weapon_stat_pool_upgrade.gd" type="Script" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/resources/sounds/sandwich/sandwich_consumed.wav" type="AudioStream" id=2]
 
 [resource]
 script = ExtResource( 1 )
@@ -13,5 +14,7 @@ effect_sign = 3
 custom_args = [  ]
 hp_threshold_pct = 50.0
 once_per_wave = false
+consumed_sound = ExtResource( 2 )
+consumed_sound_volume_db = 3.0
 owner_item_id = ""
 stat_pool = [ "stat_max_hp", "stat_hp_regeneration", "stat_lifesteal", "stat_armor", "stat_dodge", "stat_harvesting", "stat_speed", "stat_fengliu_shield", "stat_luck" ]

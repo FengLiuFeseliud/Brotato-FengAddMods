@@ -216,6 +216,28 @@ func _physics_process(delta: float) -> void :
     fengliu_update_below_hp_effects()
 
 
+# 属性池升级效果消耗武器：直接从武器栏移除
+func fengliu_remove_consumed_weapon(weapon: Weapon) -> void:
+	if weapon == null or not current_weapons.has(weapon):
+		return
+
+	var dlc_data = ItemService.get_dlc_data_by_id("primal_dread")
+	if dlc_data != null:
+		var weapon_ref = RunData.get_player_weapons_ref(player_index)
+		if weapon.weapon_pos >= 0 and weapon.weapon_pos < weapon_ref.size():
+			dlc_data.refund_weapon_meca_parts(weapon_ref[weapon.weapon_pos], player_index)
+
+	RunData.remove_weapon_by_index(weapon.weapon_pos, player_index)
+
+	current_weapons.erase(weapon)
+
+	for current_weapon in current_weapons:
+		if current_weapon.weapon_pos > weapon.weapon_pos:
+			current_weapon.weapon_pos -= 1
+
+	weapon.queue_free()
+
+
 # 低于生命阈值效果分发：每帧检查，只在进入低血量时触发一次
 func fengliu_update_below_hp_effects() -> void:
 	var effects = RunData.get_player_effects(player_index)

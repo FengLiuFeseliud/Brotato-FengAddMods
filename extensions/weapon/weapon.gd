@@ -294,7 +294,7 @@ func _fengliu_is_earlier_weapon(other) -> bool:
 	return other.get_index() < get_index()
 
 
-# 消耗：此刻才永久发放本阶属性，回血，再让武器破碎
+# 消耗：此刻才永久发放本阶属性，回血，再从武器栏移除（不走碎裂流程）
 func _fengliu_below_hp_consume(effect, player) -> void:
 	_fengliu_below_hp_breaking = true
 
@@ -302,10 +302,14 @@ func _fengliu_below_hp_consume(effect, player) -> void:
 	if effect != null and effect.has_method("fengliu_consume"):
 		effect.fengliu_consume(player_index)
 
+	# 消耗音效：音效本身定义在效果的 consumed_sound 上
+	if effect != null and effect.has_method("fengliu_play_consumed_sound"):
+		effect.fengliu_play_consumed_sound(global_position)
+
 	_fengliu_below_hp_heal()
 
-	# 破碎与砖块同一入口：发 wanted_to_break，由玩家接管卸下/丢弃
-	call_deferred("_fengliu_below_hp_break_deferred")
+	# 消耗不是碎裂：直接卸下武器，不触发 wanted_to_break
+	call_deferred("_fengliu_below_hp_remove_weapon_deferred")
 
 
 # 回血完全复用果子的消耗品回血效果（含果子自带基础值、治疗量属性、百分比与持续回血）
@@ -323,9 +327,17 @@ func _fengliu_below_hp_heal() -> void:
 		effect.apply(player_index)
 
 
-func _fengliu_below_hp_break_deferred() -> void:
-	if is_inside_tree():
-		emit_signal("wanted_to_break", self, 0)
+# 消耗后移除武器：由玩家接口卸下（不进入碎裂：不发 wanted_to_break、无碎裂音、不掉金币）
+func _fengliu_below_hp_remove_weapon_deferred() -> void:
+	if not is_inside_tree():
+		return
+
+	var player = fengliu_get_player()
+	if player != null and player.has_method("fengliu_remove_consumed_weapon"):
+		player.fengliu_remove_consumed_weapon(self)
+		return
+
+	queue_free()
 
 
 func _fengliu_get_stat_pool_effect():
