@@ -441,3 +441,9 @@ ITEM_BARTER,Barter,以物换物
 EFFECT_SHOP_BARTER_CHARGE,"When you enter the shop, for each {0} items you own, 1 of your next purchases will be paid with a random owned item instead of Materials [{1}]","进入商店时，每拥有{0}件道具，后续1次购买将改为使用随机已有道具代替材料 [{1}]"
 SECONDHAND_DEALER,Second-hand Dealer,二手贩子
 EFFECT_BARTER_SAME_TIER,"While bartering, shop items become random items of the tier of the item you pay with","商店道具会换成与待换道具同品阶的随机道具"
+EFFECT_FENGLIU_WEAPON_STAT_POOL_UPGRADE,"When health is at or below {0}, restore twice the health a consumable would restore and consume this weapon; the stats of its Tier {1} stat-pool upgrades are gained permanently","生命低于或等于{0}时，回复双倍消耗品治疗量并消耗本武器；属性池中所有{1}级升级项的属性永久增加"
+WEAPON_SANDWICH,Sandwich,三明治
+EFFECT_SANDWICH_STAT_POOL_UPGRADE,"When health is at or below {0}, restore twice the healing a consumable would restore and consume this weapon","生命值降至{0}或以下时，恢复双倍消耗品治疗量并消耗本武器"
+EFFECT_SANDWICH_STAT_POOL_UPGRADE_BLUE,"When health is at or below {0}, restore twice the healing a consumable would restore, consume this weapon and gain the {1} upgrades of {2}","生命值降至{0}或以下时，恢复双倍消耗品治疗量并消耗本武器获得{2}的{1}阶升级项"
+EFFECT_SANDWICH_STAT_POOL_UPGRADE_PURPLE,"When health is at or below {0}, restore twice the healing a consumable would restore, consume this weapon and gain the {1} survival upgrades","生命值降至{0}或以下时，恢复双倍消耗品治疗量并消耗本武器获得生存向的{1}阶升级项"
+EFFECT_SANDWICH_STAT_POOL_UPGRADE_RED,"When health is at or below {0}, restore twice the healing a consumable would restore, consume this weapon and gain the {1} upgrades of all primary stats","生命值降至{0}或以下时，恢复双倍消耗品治疗量并消耗本武器获得所有主要属性的{1}阶升级项"

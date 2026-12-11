@@ -97,6 +97,11 @@ var fengliu_keys_needing_percent = {
 	"effect_fog_wave_chance": [0],
 	"effect_gain_random_primary_stats_on_obtain": [0, 1],
 	"effect_golden_apple": [0],
+	"effect_fengliu_weapon_stat_pool_upgrade": [0],
+	"effect_sandwich_stat_pool_upgrade": [0],
+	"effect_sandwich_stat_pool_upgrade_blue": [0],
+	"effect_sandwich_stat_pool_upgrade_purple": [0],
+	"effect_sandwich_stat_pool_upgrade_red": [0],
 	"effect_freeze_on_hit": [0]
 }
 

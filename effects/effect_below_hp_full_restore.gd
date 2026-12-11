@@ -91,9 +91,10 @@ func _fengliu_restore_shield(player, player_index: int) -> void:
 
 
 # 消耗触发本效果的道具：优先按效果实例精确匹配，避免多件同名时删错
-func _fengliu_consume_owner_item(player_index: int) -> void:
+# 返回 true = 已找到道具并排队删除（供子类判断要不要保留触发奖励）
+func _fengliu_consume_owner_item(player_index: int) -> bool:
 	if owner_item_id == "":
-		return
+		return false
 
 	var items = RunData.get_player_items(player_index)
 	var owner_item = null
@@ -116,10 +117,11 @@ func _fengliu_consume_owner_item(player_index: int) -> void:
 				break
 
 	if owner_item == null:
-		return
+		return false
 
 	owner_item.set_meta("fengliu_consume_pending", true)
 	call_deferred("_fengliu_remove_owner_item_deferred", player_index, owner_item)
+	return true
 
 
 # 延迟删除：避免在玩家效果槽遍历期间改动数组

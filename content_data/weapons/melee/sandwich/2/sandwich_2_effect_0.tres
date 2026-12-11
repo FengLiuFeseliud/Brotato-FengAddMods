@@ -1,0 +1,17 @@
+[gd_resource type="Resource" load_steps=2 format=2]
+
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/effects/weapons/effect_weapon_stat_pool_upgrade.gd" type="Script" id=1]
+
+[resource]
+script = ExtResource( 1 )
+key = ""
+text_key = "EFFECT_SANDWICH_STAT_POOL_UPGRADE_BLUE"
+value = 0
+custom_key = "fengliu_weapon_stat_pool_upgrade"
+storage_method = 0
+effect_sign = 3
+custom_args = [  ]
+hp_threshold_pct = 50.0
+once_per_wave = false
+owner_item_id = ""
+stat_pool = [ "stat_max_hp", "stat_hp_regeneration", "stat_lifesteal", "stat_fengliu_shield" ]

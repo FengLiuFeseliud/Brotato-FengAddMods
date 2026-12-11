@@ -10,6 +10,17 @@ var effect_fengliu_weapon_hit_slow = Keys.generate_hash("fengliu_weapon_hit_slow
 var effect_fengliu_waepon_shop_empty_slot_add_damage = Keys.generate_hash("fengliu_waepon_shop_empty_slot_add_damage")
 var effect_fengliu_use_shield_shoot = Keys.generate_hash("fengliu_use_shield_shoot")
 var effect_fengliu_frozen_kill_projectile = Keys.generate_hash("fengliu_frozen_kill_projectile")
+var effect_fengliu_weapon_stat_pool_upgrade = Keys.generate_hash("fengliu_weapon_stat_pool_upgrade")
+
+# 属性池升级效果：双倍「果子回血」，直接复用果子的消耗品回血效果
+const FENGLIU_BELOW_HP_HEAL_TIMES := 2
+const FENGLIU_FRUIT_EFFECT_PATH := "res://items/consumables/fruit/fruit_effect.tres"
+
+# 属性池升级效果：一次低血事件只允许一件武器的互斥锁（玩家 meta 键）
+const FENGLIU_STAT_POOL_LATCH_META := "fengliu_stat_pool_break_latch"
+
+# 属性池升级效果：正在消耗本武器（防重入）
+var _fengliu_below_hp_breaking := false
 
 # 冰冻击杀子弹的 stats 缓存（原版口径：属性刷新 / 新波开始时重建）
 var _fengliu_frozen_kill_proj_stats = null
@@ -174,6 +185,155 @@ func init_stats(at_wave_begin: bool = true) -> void :
 	# 属性刷新 / 新波开始：清空冰冻击杀子弹 stats 缓存（同原版 on_stats_updated 口径）
 	_fengliu_frozen_kill_proj_stats = null
 	_fengliu_frozen_kill_proj_stats_effect = null
+
+	# 属性池升级效果：刷新时先补一次阈值检查
+	_fengliu_below_hp_check()
+
+
+# 属性池升级效果：沿用原版武器每帧 tick 做血量检查，不额外连 player 信号
+func _physics_process(delta: float) -> void:
+	._physics_process(delta)
+	_fengliu_below_hp_check()
+
+
+func _fengliu_below_hp_check() -> void:
+	if _fengliu_below_hp_breaking:
+		return
+
+	var effect = _fengliu_get_stat_pool_effect()
+	if effect == null:
+		return
+
+	var player = fengliu_get_player()
+	if player == null:
+		return
+
+	var max_health = int(player.max_stats.health)
+	if max_health <= 0:
+		return
+
+	var health_percent = float(player.current_stats.health) / max_health * 100.0
+
+	# 一次低血事件只允许一件武器触发：所有候选武器都回到阈值以上才解锁
+	if player.has_meta(FENGLIU_STAT_POOL_LATCH_META):
+		if _fengliu_has_low_stat_pool_weapon(health_percent):
+			return
+			
+		player.remove_meta(FENGLIU_STAT_POOL_LATCH_META)
+
+	if health_percent > float(effect.hp_threshold_pct):
+		return
+
+	# 多件同时低于阈值时高阶优先，同阶取槽位靠前者
+	if not _fengliu_is_highest_stat_pool_weapon(effect, health_percent):
+		return
+
+	player.set_meta(FENGLIU_STAT_POOL_LATCH_META, true)
+	_fengliu_below_hp_consume(effect, player)
+
+
+# 是否还有武器带着该效果、且生命仍在其阈值以下（互斥锁的解锁条件）
+func _fengliu_has_low_stat_pool_weapon(health_percent: float) -> bool:
+	var player = fengliu_get_player()
+	if player == null:
+		return false
+
+	var weapons = player.get("current_weapons")
+	if not (weapons is Array):
+		return false
+
+	for other in weapons:
+		if other == null or not (other is Weapon):
+			continue
+
+		var other_effect = other._fengliu_get_stat_pool_effect()
+		if other_effect == null:
+			continue
+
+		if health_percent <= float(other_effect.hp_threshold_pct):
+			return true
+
+	return false
+
+
+# 本武器是否是当前低血候选里阶数最高的一件（同阶比槽位）
+func _fengliu_is_highest_stat_pool_weapon(effect, health_percent: float) -> bool:
+	var player = fengliu_get_player()
+	if player == null:
+		return true
+
+	var weapons = player.get("current_weapons")
+	if not (weapons is Array):
+		return true
+
+	for other in weapons:
+		if other == null or other == self or not (other is Weapon):
+			continue
+
+		var other_effect = other._fengliu_get_stat_pool_effect()
+		if other_effect == null:
+			continue
+
+		# 只比较同样已低于自身阈值的武器
+		if health_percent > float(other_effect.hp_threshold_pct):
+			continue
+
+		if int(other_effect.value) > int(effect.value):
+			return false
+
+		if int(other_effect.value) == int(effect.value) and _fengliu_is_earlier_weapon(other):
+			return false
+
+	return true
+
+
+func _fengliu_is_earlier_weapon(other) -> bool:
+	if other.weapon_pos >= 0 and weapon_pos >= 0:
+		return other.weapon_pos < weapon_pos
+
+	return other.get_index() < get_index()
+
+
+# 消耗：此刻才永久发放本阶属性，回血，再让武器破碎
+func _fengliu_below_hp_consume(effect, player) -> void:
+	_fengliu_below_hp_breaking = true
+
+	# 属性在消耗时发放；effect 内部有 _fengliu_consumed 防重复
+	if effect != null and effect.has_method("fengliu_consume"):
+		effect.fengliu_consume(player_index)
+
+	_fengliu_below_hp_heal()
+
+	# 破碎与砖块同一入口：发 wanted_to_break，由玩家接管卸下/丢弃
+	call_deferred("_fengliu_below_hp_break_deferred")
+
+
+# 回血完全复用果子的消耗品回血效果（含果子自带基础值、治疗量属性、百分比与持续回血）
+func _fengliu_below_hp_heal() -> void:
+	if not ResourceLoader.exists(FENGLIU_FRUIT_EFFECT_PATH):
+		return
+
+	var fruit_effect = load(FENGLIU_FRUIT_EFFECT_PATH)
+	if fruit_effect == null or not fruit_effect.has_method("apply"):
+		return
+
+	# 双倍果子回血：同一份效果结算两次，余数由原版 consumable_heal_remainder 自然累积
+	var effect = fruit_effect.duplicate()
+	for _i in FENGLIU_BELOW_HP_HEAL_TIMES:
+		effect.apply(player_index)
+
+
+func _fengliu_below_hp_break_deferred() -> void:
+	if is_inside_tree():
+		emit_signal("wanted_to_break", self, 0)
+
+
+func _fengliu_get_stat_pool_effect():
+	for effect in effects:
+		if effect != null and effect.custom_key_hash == effect_fengliu_weapon_stat_pool_upgrade:
+			return effect
+
+	return null
 
 
 # 扩展武器命中处理（命中触发减速）
