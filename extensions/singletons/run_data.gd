@@ -279,8 +279,10 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void :
+	# 本 mod 主属性受各自开关控制：关闭时不进入随机主属性池
 	for stat_id in FENGLIU_EXTRA_PRIMARY_STAT_KEYS:
-		primary_stats_list.append(Keys.generate_hash(stat_id))
+		if _fengliu_primary_stat_enabled(stat_id):
+			primary_stats_list.append(Keys.generate_hash(stat_id))
 
 	# 生成次要属性哈希
 	for secondary_stat in ALL_SECONDARY_STATS:
@@ -302,6 +304,34 @@ func _fengliu_on_item_sets_changed() -> void :
 	for player_data in players_data:
 		if player_data is PlayerRunData:
 			player_data.fengliu_apply_dlc_stat_toggle_change()
+			
+	_fengliu_sync_extra_primary_stats()
+
+
+# 本 mod 主属性开关：更新未关且对应属性子开关开启
+func _fengliu_primary_stat_enabled(stat_id: String) -> bool:
+	if ProgressData == null or not ProgressData.has_item_set("fengliu"):
+		return false
+
+	match stat_id:
+		"stat_fengliu_shield":
+			return ProgressData.is_dlc_stat_selected("fengliu_shield")
+		"stat_fengliu_fanatic":
+			return ProgressData.is_dlc_stat_selected("fengliu_fanatic")
+
+	return true
+
+
+# 让随机主属性池跟随本 mod 主属性开关增删
+func _fengliu_sync_extra_primary_stats() -> void:
+	for stat_id in FENGLIU_EXTRA_PRIMARY_STAT_KEYS:
+		var stat_hash: int = Keys.generate_hash(stat_id)
+		if _fengliu_primary_stat_enabled(stat_id):
+			if not primary_stats_list.has(stat_hash):
+				primary_stats_list.append(stat_hash)
+				
+		elif primary_stats_list.has(stat_hash):
+			primary_stats_list.erase(stat_hash)
 
 
 # 扩展读取玩家效果字典：保证本 mod 次要属性的槽位存在（新开档 / 读档）

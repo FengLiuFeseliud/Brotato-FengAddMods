@@ -14,6 +14,7 @@ const FENGLIU_DLC_STAT_ITEM_SETS: = {
 }
 
 var fengliu_shield_hash: int = Keys.generate_hash("stat_fengliu_shield")
+var fengliu_fanatic_hash: int = Keys.generate_hash("stat_fengliu_fanatic")
 var fengliu_fanatic_duration_hash: int = Keys.generate_hash("fengliu_fanatic_duration")
 var fengliu_fanatic_chance_hash: int = Keys.generate_hash("fengliu_fanatic_chance")
 
@@ -44,6 +45,10 @@ func fengliu_is_dlc_stat_enabled(dlc_stat: String) -> bool:
 func fengliu_apply_dlc_stat_base() -> void:
 	if not effects.has(fengliu_shield_hash):
 		effects[fengliu_shield_hash] = 0
+
+	# 狂热主属性槽位始终存在：开局/读档拿到狂热前也不会缺 hash
+	if not effects.has(fengliu_fanatic_hash):
+		effects[fengliu_fanatic_hash] = 0
 
 	if not effects.has(fengliu_fanatic_duration_hash):
 		effects[fengliu_fanatic_duration_hash] = 0
