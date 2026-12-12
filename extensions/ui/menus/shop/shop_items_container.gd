@@ -157,15 +157,21 @@ func on_shop_item_buy_button_pressed(shop_item) -> void :
 
 	var payment: int = FENGLIU_PAY_NONE
 	var original_value: int = shop_item.value
+
 	if barter_item != null:
-		# 价格归零交给原版结算，避免再扣金币
 		shop_item.value = 0
+		emit_signal("shop_item_bought", shop_item)
+		shop_item.deactivate()
+		update_buttons_color()
+		_is_delay_active = true
+		_buy_delay_timer.start()
+		
 	else:
 		payment = fengliu_resolve_substitute_payment(shop_item)
 		if payment == FENGLIU_PAY_GOLD or payment == FENGLIU_PAY_STATS:
 			shop_item.value = 0
+		.on_shop_item_buy_button_pressed(shop_item)
 
-	.on_shop_item_buy_button_pressed(shop_item)
 	shop_item.value = original_value
 
 	if shop_item.active or not _is_delay_active:
