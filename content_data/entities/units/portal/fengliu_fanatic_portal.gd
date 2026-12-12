@@ -7,8 +7,6 @@ signal fengliu_portal_entered(player)
 const FENGLIU_PORTAL_PULSE_SPEED := 2.4
 const FENGLIU_PORTAL_SPIN_SPEED := 0.7
 
-var owner_player_index: int = -1
-
 var _armed := true
 var _sprite: Sprite = null
 var _base_scale := Vector2.ONE
@@ -35,11 +33,9 @@ func _process(delta: float) -> void:
 	_sprite.scale = _base_scale * pulse
 
 
-# 仅对应玩家的角色可以进入；离开门后再重新允许进入
+# 任何玩家的角色都可以进入；离开门后再重新允许进入
 func _on_body_entered(body) -> void:
 	if not _armed or not (body is Player):
-		return
-	if owner_player_index >= 0 and body.player_index != owner_player_index:
 		return
 	_armed = false
 	emit_signal("fengliu_portal_entered", body)
@@ -47,7 +43,5 @@ func _on_body_entered(body) -> void:
 
 func _on_body_exited(body) -> void:
 	if not (body is Player):
-		return
-	if owner_player_index >= 0 and body.player_index != owner_player_index:
 		return
 	_armed = true

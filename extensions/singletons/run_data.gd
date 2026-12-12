@@ -1398,7 +1398,8 @@ func add_stat(stat_hsh: int, value: int, player_index: int) -> void :
 	# 变化检查后调用原逻辑
 	fengliu_check_stat(stat_hsh, value, player_index)
 	.add_stat(stat_hsh, value, player_index)
-	# 护盾上限变化：满盾联动需要重新判定（批量窗口内只记 pending）
+
+	# 护盾上限变化
 	if stat_hsh == Keys.generate_hash("stat_fengliu_shield"):
 		fengliu_request_full_shield_link(player_index)
 
@@ -1408,7 +1409,7 @@ func remove_stat(stat_hsh: int, value: int, player_index: int) -> void :
 	# 变化检查后调用原逻辑
 	fengliu_check_stat(stat_hsh, -value, player_index)
 	.remove_stat(stat_hsh, value, player_index)
-	# 护盾上限变化：满盾联动需要重新判定（批量窗口内只记 pending）
+	# 护盾上限变化
 	if stat_hsh == Keys.generate_hash("stat_fengliu_shield"):
 		fengliu_request_full_shield_link(player_index)
 

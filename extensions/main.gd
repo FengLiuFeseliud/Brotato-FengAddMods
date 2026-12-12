@@ -88,6 +88,7 @@ var _fengliu_fanatic_check_accum: float = 0.0
 var _fengliu_fanatic_extra_timer: Timer = null
 var _fengliu_fanatic_extra_active: bool = false
 var _fengliu_fanatic_owner_index: int = -1
+var _fengliu_fanatic_last_entry_ticks: int = 0
 var _fengliu_fanatic_zone_swapped: bool = false
 var _fengliu_fanatic_saved_texture: Texture = null
 var _fengliu_fanatic_saved_outline := Color.white
@@ -1402,7 +1403,6 @@ func _fengliu_fanatic_spawn_portal(player_index: int) -> void:
 		portal_position = _fengliu_fanatic_pick_portal_position(player_index)
 
 	var portal = scene.instance()
-	portal.owner_player_index = player_index
 	_gpe_container.add_child(portal)
 	portal.global_position = portal_position
 	var _error = portal.connect("fengliu_portal_entered", self, "_fengliu_on_fanatic_portal_entered")
@@ -1470,7 +1470,7 @@ func _fengliu_fanatic_ensure_terrain():
 	return _fengliu_fanatic_terrain
 
 
-# 清零狂热（本体层 + 临时层 + 缓存）
+# 清零该玩家的狂热（每人独立，不再全队共用）
 func _fengliu_fanatic_reset_stat(player_index: int) -> void:
 	var effects = RunData.get_player_effects(player_index)
 	effects[fengliu_fanatic_hash] = 0
@@ -1481,10 +1481,16 @@ func _fengliu_fanatic_reset_stat(player_index: int) -> void:
 	Utils.reset_stat_cache(player_index)
 
 
-# 玩家进入传送门
+# 玩家进入传送门（任何玩家都可以进）
 func _fengliu_on_fanatic_portal_entered(player) -> void:
 	if player == null or not is_instance_valid(player):
 		return
+
+	# 同一帧/极短时间内多个玩家同时碰门时只处理一次
+	var now: int = OS.get_ticks_msec()
+	if now - _fengliu_fanatic_last_entry_ticks < 800:
+		return
+	_fengliu_fanatic_last_entry_ticks = now
 
 	call_deferred("_fengliu_fanatic_handle_portal_entry", player)
 
