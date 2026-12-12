@@ -447,3 +447,5 @@ EFFECT_SANDWICH_STAT_POOL_UPGRADE,"When health is at or below {0}, restore twice
 EFFECT_SANDWICH_STAT_POOL_UPGRADE_BLUE,"When health is at or below {0}, restore twice the healing a consumable would restore, consume this weapon and gain the {1} upgrades of {2}","生命值降至{0}或以下时，恢复双倍消耗品治疗量并消耗本武器获得{2}的{1}阶升级项"
 EFFECT_SANDWICH_STAT_POOL_UPGRADE_PURPLE,"When health is at or below {0}, restore twice the healing a consumable would restore, consume this weapon and gain the {1} survival upgrades","生命值降至{0}或以下时，恢复双倍消耗品治疗量并消耗本武器获得生存向的{1}阶升级项"
 EFFECT_SANDWICH_STAT_POOL_UPGRADE_RED,"When health is at or below {0}, restore twice the healing a consumable would restore, consume this weapon and gain the {1} upgrades of all primary stats","生命值降至{0}或以下时，恢复双倍消耗品治疗量并消耗本武器获得所有主要属性的{1}阶升级项"
+WEAPON_KNIFE_FORK,Knife Fork,刀叉
+EFFECT_FENGLIU_KNIFE_FORK_HIT,"On hit, scale all of the enemy's stats by its remaining-health percentage and trim its sprite top-down by the same amount","命中时按敌人剩余血量百分比削弱其全属性，并把敌人裁切到相同比例"

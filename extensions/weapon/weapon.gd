@@ -1,12 +1,21 @@
 extends "res://weapons/weapon.gd"
 
 
+# 命中削弱/裁切效果：运行时 meta 键
+const META_WEAKEN_CLIP_CUT := "fengliu_weaken_clip_cut"
+const META_WEAKEN_CLIP_BASE_OFFSET := "fengliu_weaken_clip_base_offset"
+const META_WEAKEN_CLIP_COLLISION := "fengliu_weaken_clip_collision_shapes"
+const META_WEAKEN_CLIP_STATS := "fengliu_weaken_clip_base_stats"
+const META_WEAKEN_CLIP_SPRITE_STATE := "fengliu_weaken_clip_sprite_state"
+
+
 var effect_fengliu_gain_random_killed_stat = Keys.generate_hash("fengliu_gain_random_killed_stat")
 var effect_fengliu_weapon_killed_loot = Keys.generate_hash("fengliu_weapon_killed_loot")
 var effect_fengliu_weapon_killed_health = Keys.generate_hash("fengliu_weapon_killed_health")
 var effect_fengliu_weapon_killed_shield = Keys.generate_hash("fengliu_weapon_killed_shield")
 var effect_fengliu_wpapon_killed_add_temp_stat = Keys.generate_hash("fengliu_wpapon_killed_add_temp_stat")
 var effect_fengliu_weapon_hit_slow = Keys.generate_hash("fengliu_weapon_hit_slow")
+var effect_fengliu_weapon_hit_weaken_clip = Keys.generate_hash("fengliu_weapon_hit_weaken_clip")
 var effect_fengliu_waepon_shop_empty_slot_add_damage = Keys.generate_hash("fengliu_waepon_shop_empty_slot_add_damage")
 var effect_fengliu_use_shield_shoot = Keys.generate_hash("fengliu_use_shield_shoot")
 var effect_fengliu_frozen_kill_projectile = Keys.generate_hash("fengliu_frozen_kill_projectile")
@@ -162,6 +171,175 @@ func fengliu_weapon_hit_slow(thing_hit: Node, effect) -> void:
 	# 计算减速值（基础值 + 属性倍率）并施加
 	var slow_value = effect.value + int(Utils.get_stat(effect.key_hash, player_index) * (effect.gain_value / 100.0))
 	thing_hit.add_decaying_speed(-slow_value)
+
+
+# 命中削弱并裁切（刀叉）：按敌人剩余血量百分比削弱全属性、裁切材质并同步缩小碰撞
+func fengliu_weapon_hit_weaken_clip(thing_hit: Node, effect) -> void:
+	if not is_instance_valid(thing_hit):
+		return
+	if not effect.weaken_stats and not effect.clip_sprite:
+		return
+
+	# 此时伤害已结算，血量即为命中后的剩余值
+	var ratio: float = fengliu_get_enemy_health_ratio(thing_hit)
+	if ratio <= 0.0:
+		return
+
+	if effect.weaken_stats:
+		fengliu_weaken_enemy_stats(thing_hit, ratio, effect.exclude_health, effect.min_visible_ratio)
+
+	if effect.clip_sprite:
+		fengliu_clip_enemy_sprite(thing_hit, 1.0 - ratio, effect.max_clip_ratio, effect.min_visible_ratio)
+
+
+# 敌人剩余血量百分比（0~1；无法读取时返回 -1）
+func fengliu_get_enemy_health_ratio(thing_hit: Node) -> float:
+	var current_stats = thing_hit.get("current_stats")
+	var max_stats = thing_hit.get("max_stats")
+	if current_stats == null or max_stats == null:
+		return -1.0
+
+	var current_health: float = float(current_stats.health)
+	var max_health: float = float(max_stats.health)
+	if max_health <= 0.0:
+		return -1.0
+
+	return clamp(current_health / max_health, 0.0, 1.0)
+
+
+# 全属性按剩余血量百分比下降：每次命中都从首次快照的基础值重算，避免逐次累乘（与裁切同一口径，最低保留 min_ratio）
+func fengliu_weaken_enemy_stats(thing_hit: Node, ratio: float, exclude_health: bool, min_ratio: float) -> void:
+	var stats = thing_hit.get("current_stats")
+	if stats == null:
+		return
+
+	if not thing_hit.has_meta(META_WEAKEN_CLIP_STATS):
+		var snapshot: Dictionary = {}
+		for property in stats.get_property_list():
+			var property_name: String = property.name
+			if property_name.begins_with("_"):
+				continue
+			if property_name == "health":
+				continue
+			if exclude_health and property_name == "max_health":
+				continue
+
+			var property_type: int = property.type
+			if property_type != TYPE_INT and property_type != TYPE_REAL:
+				continue
+
+			var value = stats.get(property_name)
+			if value == null:
+				continue
+			snapshot[property_name] = {"type": property_type, "value": value}
+		thing_hit.set_meta(META_WEAKEN_CLIP_STATS, snapshot)
+
+	var base_stats: Dictionary = thing_hit.get_meta(META_WEAKEN_CLIP_STATS)
+	var final_ratio: float = clamp(ratio, min_ratio, 1.0)
+
+	for property_name in base_stats.keys():
+		var info: Dictionary = base_stats[property_name]
+		var base_value = info["value"]
+		if base_value == null:
+			continue
+
+		if info["type"] == TYPE_INT:
+			var scaled_int: int = int(round(float(base_value) * final_ratio))
+			# 正值属性保持至少 1，避免除零 / 冷却归零之类异常
+			if base_value > 0 and scaled_int <= 0:
+				scaled_int = 1
+			stats.set(property_name, scaled_int)
+		else:
+			stats.set(property_name, float(base_value) * final_ratio)
+
+
+# 敌人材质从上到下裁切：可见高度 = 原始高度 × 当前血量百分比（与血量条一致），最低保留 min_visible_ratio
+func fengliu_clip_enemy_sprite(thing_hit: Node, cut_ratio: float, max_clip_ratio: float, min_visible_ratio: float) -> void:
+	var sprite = thing_hit.get("sprite")
+	if not (sprite is Sprite):
+		return
+
+	var texture: Texture = sprite.texture
+	if texture == null:
+		return
+
+	# 帧动画贴图不处理，避免破坏逐帧切换
+	if sprite.hframes > 1 or sprite.vframes > 1:
+		return
+
+	var texture_size: Vector2 = texture.get_size()
+	if texture_size.y <= 0.0:
+		return
+
+	if not thing_hit.has_meta(META_WEAKEN_CLIP_BASE_OFFSET):
+		thing_hit.set_meta(META_WEAKEN_CLIP_BASE_OFFSET, sprite.offset)
+	# 快照原始材质状态：对象池复用同一只怪时由 unit.respawn 还原
+	if not thing_hit.has_meta(META_WEAKEN_CLIP_SPRITE_STATE):
+		thing_hit.set_meta(META_WEAKEN_CLIP_SPRITE_STATE, {
+			"offset": sprite.offset,
+			"region_enabled": sprite.region_enabled,
+			"region_rect": sprite.region_rect,
+			"visible": sprite.visible
+		})
+	var base_offset: Vector2 = thing_hit.get_meta(META_WEAKEN_CLIP_BASE_OFFSET)
+
+	var cut_limit: float = clamp(1.0 - min_visible_ratio, 0.0, max_clip_ratio)
+	# 可见高度直接取当前血量百分比（非逐次累加），避免高血量敌人在多次命中后被多剪
+	var total_cut: float = clamp(cut_ratio, 0.0, cut_limit)
+	thing_hit.set_meta(META_WEAKEN_CLIP_CUT, total_cut)
+
+	var visible_height: float = texture_size.y * (1.0 - total_cut)
+	if visible_height <= 1.0:
+		sprite.visible = false
+		return
+
+	sprite.visible = true
+	sprite.region_enabled = true
+	sprite.region_rect = Rect2(
+		Vector2(0.0, texture_size.y - visible_height),
+		Vector2(texture_size.x, visible_height)
+	)
+	# 保持底边不动：裁掉顶部后整体下移半个裁切高度
+	var offset_y: float = (texture_size.y - visible_height) * 0.5
+	sprite.offset = base_offset + Vector2(0.0, offset_y)
+
+	# 碰撞跟随可见区域：只压高度并同步下移
+	fengliu_shrink_enemy_collisions(thing_hit, 1.0 - total_cut, offset_y, min_visible_ratio)
+
+
+# 敌人碰撞随材质只压高度（宽度保持原样）：节点纵向缩放，位置跟随可见区域下移
+func fengliu_shrink_enemy_collisions(thing_hit: Node, visible_ratio: float, shift_y: float, min_visible_ratio: float) -> void:
+	var entries: Array = []
+	if thing_hit.has_meta(META_WEAKEN_CLIP_COLLISION):
+		entries = thing_hit.get_meta(META_WEAKEN_CLIP_COLLISION)
+	else:
+		_fengliu_collect_collision_shapes(thing_hit, entries)
+		thing_hit.set_meta(META_WEAKEN_CLIP_COLLISION, entries)
+
+	var ratio: float = clamp(visible_ratio, min_visible_ratio, 1.0)
+
+	for entry in entries:
+		var collision_node = entry["node"]
+		if not is_instance_valid(collision_node):
+			continue
+
+		# 只压高度：位置整体下移到可见区域中心，横向宽度保持不变
+		collision_node.position = entry["position"] + Vector2(0.0, shift_y)
+		var base_scale: Vector2 = entry["scale"]
+		collision_node.scale = Vector2(base_scale.x, base_scale.y * ratio)
+
+
+# 收集敌人身上所有碰撞形状（含 Hurtbox），快照原始位置与缩放；形状本身不改，避免影响共享资源
+func _fengliu_collect_collision_shapes(root: Node, entries: Array) -> void:
+	for child in root.get_children():
+		if child is CollisionShape2D and child.shape != null:
+			entries.append({
+				"node": child,
+				"position": child.position,
+				"scale": child.scale
+			})
+		elif child.get_child_count() > 0:
+			_fengliu_collect_collision_shapes(child, entries)
 
 
 # 扩展武器属性初始化（计入商店空位增伤）
@@ -352,8 +530,13 @@ func _fengliu_get_stat_pool_effect():
 func on_weapon_hit_something(thing_hit: Node, damage_dealt: int, hitbox: Hitbox) -> void :
 	.on_weapon_hit_something(thing_hit, damage_dealt, hitbox)
 	
-	# 找出本武器的命中减速效果并施加
+	# 找出本武器的命中效果并施加
 	for effect in effects:
+		if effect.custom_key_hash == effect_fengliu_weapon_hit_weaken_clip:
+			# 命中后按剩余血量百分比削弱敌人全属性并裁切敌人材质
+			fengliu_weapon_hit_weaken_clip(thing_hit, effect)
+			continue
+
 		if effect.custom_key_hash == effect_fengliu_weapon_hit_slow:
 			fengliu_weapon_hit_slow(thing_hit, effect)
 			break

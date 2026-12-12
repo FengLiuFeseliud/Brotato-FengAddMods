@@ -1,0 +1,33 @@
+[gd_resource type="Resource" load_steps=8 format=2]
+
+[ext_resource path="res://items/global/weapon_data.gd" type="Script" id=1]
+[ext_resource path="res:///mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/knife_fork/knife_fork_icon.png" type="Texture" id=2]
+[ext_resource path="res:///mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/knife_fork/knife_fork.tscn" type="PackedScene" id=3]
+[ext_resource path="res:///mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/knife_fork/2/knife_fork_2_stats.tres" type="Resource" id=4]
+[ext_resource path="res:///mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/knife_fork/knife_fork_hit_effect.tres" type="Resource" id=5]
+[ext_resource path="res://items/sets/precise/precise_set_data.tres" type="Resource" id=6]
+[ext_resource path="res:///mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/knife_fork/3/knife_fork_3_data.tres" type="Resource" id=7]
+
+[resource]
+script = ExtResource( 1 )
+my_id = "weapon_knife_fork_2"
+unlocked_by_default = false
+can_be_looted = true
+icon = ExtResource( 2 )
+name = "WEAPON_KNIFE_FORK"
+tier = 1
+value = 22
+effects = [ ExtResource( 5 ) ]
+tracking_text = ""
+is_lockable = true
+unlock_codex_descr_after_get_it = 1
+is_cursed = false
+curse_factor = 0.0
+is_meca = false
+is_mutant = false
+weapon_id = "weapon_knife_fork"
+type = 0
+sets = [ ExtResource( 6 ) ]
+scene = ExtResource( 3 )
+stats = ExtResource( 4 )
+upgrades_into = ExtResource( 7 )
