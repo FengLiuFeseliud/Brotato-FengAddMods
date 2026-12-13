@@ -149,32 +149,25 @@ func respawn() -> void :
 	.respawn()
 
 
-# 恢复材质（贴图区域 / 偏移 / 可见性）与碰撞，并清空快照，避免同类新怪继承旧状态
+# 恢复材质（贴图区域 / 偏移 / 可见性）与碰撞，并丢弃状态对象，避免同类新怪继承旧状态
 func _fengliu_reset_weaken_clip_state() -> void :
-	var sprite_node = get("sprite")
+	var state = get_meta("fengliu_weaken_clip_state", null)
+	if state != null:
+		if bool(state.get("sprite_ready")):
+			var sprite_node = state.get("sprite")
+			if sprite_node != null and is_instance_valid(sprite_node):
+				sprite_node.offset = state.get("base_offset")
+				sprite_node.region_enabled = bool(state.get("base_region_enabled"))
+				sprite_node.region_rect = state.get("base_region_rect")
+				sprite_node.visible = bool(state.get("base_visible"))
 
-	if sprite_node != null and is_instance_valid(sprite_node):
-		if has_meta("fengliu_weaken_clip_sprite_state"):
-			var sprite_state: Dictionary = get_meta("fengliu_weaken_clip_sprite_state")
-			sprite_node.offset = sprite_state["offset"]
-			sprite_node.region_enabled = sprite_state["region_enabled"]
-			sprite_node.region_rect = sprite_state["region_rect"]
-			sprite_node.visible = sprite_state["visible"]
-		else:
-			if has_meta("fengliu_weaken_clip_base_offset"):
-				sprite_node.offset = get_meta("fengliu_weaken_clip_base_offset")
-			sprite_node.region_enabled = false
-			sprite_node.visible = true
-
-	if has_meta("fengliu_weaken_clip_collision_shapes"):
-		var entries: Array = get_meta("fengliu_weaken_clip_collision_shapes")
+		var entries: Array = state.get("collisions")
 		for entry in entries:
-			var collision_node = entry["node"]
+			var collision_node = entry[0]
 			if not is_instance_valid(collision_node):
 				continue
-			collision_node.position = entry["position"]
-			collision_node.scale = entry["scale"]
+			collision_node.position = entry[1]
+			collision_node.scale = entry[2]
 
-	for meta_key in ["fengliu_weaken_clip_cut", "fengliu_weaken_clip_base_offset", "fengliu_weaken_clip_collision_shapes", "fengliu_weaken_clip_base_stats", "fengliu_weaken_clip_sprite_state"]:
-		if has_meta(meta_key):
-			remove_meta(meta_key)
+	if has_meta("fengliu_weaken_clip_state"):
+		remove_meta("fengliu_weaken_clip_state")
