@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=3 format=2]
+
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/effects/weapons/effect_fire_exploding.gd" type="Script" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/ordinary_greatsword/ordinary_greatsword_slam.tscn" type="PackedScene" id=2]
+
+[resource]
+script = ExtResource( 1 )
+chance = 1.0
+explosion_scene = ExtResource( 2 )
+scale = 1.0
+base_smoke_amount = 12
+sound_db_mod = -10
+fire_scale = 0.75
+fire_duration = 4.0
+fire_tick_interval = 0.5
+fire_particle_count = 6

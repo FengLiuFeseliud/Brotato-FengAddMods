@@ -1,11 +1,24 @@
-[gd_scene load_steps=9 format=2]
+[gd_scene load_steps=11 format=2]
 
 [ext_resource path="res://weapons/weapon.tscn" type="PackedScene" id=1]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/ordinary_greatsword/ordinary_greatsword.png" type="Texture" id=2]
+[ext_resource path="res://resources/shaders/outline.gdshader" type="Shader" id=3]
 [ext_resource path="res://weapons/shooting_behaviors/melee_weapon_shooting_behavior.gd" type="Script" id=4]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/ordinary_greatsword/ordinary_greatsword.gd" type="Script" id=9]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/ordinary_greatsword/ordinary_greatsword_slam.tres" type="Resource" id=17]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/ordinary_greatsword/ordinary_greatsword_spin.tres" type="Resource" id=18]
+
+[sub_resource type="ShaderMaterial" id=3]
+resource_local_to_scene = true
+shader = ExtResource( 3 )
+shader_param/width = 2.0
+shader_param/alpha = 1.0
+shader_param/desaturation = 0.0
+shader_param/texture_size = Vector2( 0, 0 )
+shader_param/outline_color_0 = Color( 0, 0, 0, 0 )
+shader_param/outline_color_1 = Color( 0, 0, 0, 0 )
+shader_param/outline_color_2 = Color( 0, 0, 0, 0 )
+shader_param/outline_color_3 = Color( 0, 0, 0, 0 )
 
 [sub_resource type="RectangleShape2D" id=1]
 extents = Vector2( 112, 32 )
@@ -16,11 +29,13 @@ radius = 72.4431
 
 [node name="Sword" instance=ExtResource( 1 )]
 script = ExtResource( 9 )
+outline_shader_mat = SubResource( 3 )
 actions = [ ExtResource( 17 ), ExtResource( 18 ) ]
 
 [node name="Sprite" parent="." index="0"]
-position = Vector2( 24, 0 )
+position = Vector2( 15, 0 )
 texture = ExtResource( 2 )
+offset = Vector2( 9, 0 )
 
 [node name="Hitbox" parent="Sprite" index="0"]
 collision_mask = 16

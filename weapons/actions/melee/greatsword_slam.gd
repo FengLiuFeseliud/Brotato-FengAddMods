@@ -37,6 +37,10 @@ export(float) var slam_max_duration
 export(float) var slam_pose_angle_start
 export(float) var slam_pose_angle_end
 export(String) var ground_layer_name
+# 地裂爆炸效果资源（ExplodingEffect .tres）。
+# 填了就走原版 effects 通道：WeaponService.explode 会按脚本类型分发，
+# 火圈/水洼等 mod 效果脚本能被正确识别，弹药类道具对爆炸的修改也会生效。
+export(Resource) var slam_explosion_effect
 
 var _fengliu_slam_time := 0.0
 var _fengliu_slam_windup := 0.0
@@ -51,8 +55,13 @@ func get_args(_player_index: int = -1) -> Array:
 	return [str(trigger_count), str(reach_multiplier)]
 
 
-func fengliu_start() -> void:
-	.fengliu_start()
+func _declare_caps() -> int:
+	# .tres 里 block_normal_shoot = true：砸地期间禁止普通攻击
+	# count_as_normal_attack = false：砸地自身的命中不计入触发计数
+	return CAP_BLOCK_SHOOT | CAP_COUNT_AS_ATTACK | CAP_TAKEOVER_PHYSICS | CAP_TAKEOVER_PROCESS
+
+
+func _on_start() -> void:
 	if _fengliu_weapon == null or _fengliu_is_player_dead():
 		fengliu_finish()
 		return
@@ -67,7 +76,7 @@ func fengliu_start() -> void:
 	_fengliu_apply_slam_pose(0.0)
 
 
-func fengliu_update(delta: float) -> void:
+func _on_update(delta: float) -> void:
 	if not _fengliu_active:
 		return
 
@@ -94,26 +103,26 @@ func fengliu_update(delta: float) -> void:
 		fengliu_finish()
 
 
-func fengliu_process(_delta: float) -> void:
+func _on_process(_delta: float) -> void:
 	if not _fengliu_active:
 		return
 
 	_fengliu_apply_slam_pose(_fengliu_slam_time)
 
 
-func fengliu_is_finished() -> bool:
+func _is_finished() -> bool:
 	return _fengliu_slam_total > 0.0 and _fengliu_slam_time >= _fengliu_slam_total
 
 
-func fengliu_can_start() -> bool:
+func _can_start() -> bool:
 	return not _fengliu_active
 
 
-func fengliu_should_take_over_physics() -> bool:
+func _should_take_over_physics() -> bool:
 	return _fengliu_active
 
 
-func fengliu_should_take_over_process() -> bool:
+func _should_take_over_process() -> bool:
 	return _fengliu_active
 
 
@@ -164,18 +173,40 @@ func _fengliu_apply_slam_pose(elapsed: float) -> void:
 		sprite.scale = Vector2(lerp(base_scale, target_scale, grow), _fengliu_saved_sprite_scale.y)
 
 
+func _fengliu_get_slam_effect(radius: float):
+	# 优先用 .tres 里的 ExplodingEffect：保持与原版 effects 数组同一条通道
+	if slam_explosion_effect != null and slam_explosion_effect is ExplodingEffect:
+		var resource_effect = slam_explosion_effect as ExplodingEffect
+		if resource_effect.explosion_scene == null:
+			push_warning("greatsword_slam: slam_explosion_effect has no explosion_scene")
+			return null
+
+		var effect = resource_effect.duplicate()
+		effect.scale = radius / max(0.01, slam_base_radius)
+		return effect
+
+	# 兼容旧配置：没有效果资源时按导出参数临时拼一个
+	if slam_scene == null:
+		return null
+
+	var legacy_effect = ExplodingEffect.new()
+	legacy_effect.explosion_scene = slam_scene
+	legacy_effect.scale = radius / max(0.01, slam_base_radius)
+	legacy_effect.base_smoke_amount = slam_smoke_amount
+	legacy_effect.sound_db_mod = slam_sound_db_mod
+	return legacy_effect
+
+
 func _fengliu_spawn_slam_explosion(player, radius: float) -> void:
-	if slam_scene == null or _fengliu_weapon == null:
+	if _fengliu_weapon == null:
 		return
 		
 	if player == null or not is_instance_valid(player):
 		return
 
-	var effect = ExplodingEffect.new()
-	effect.explosion_scene = slam_scene
-	effect.scale = radius / max(0.01, slam_base_radius)
-	effect.base_smoke_amount = slam_smoke_amount
-	effect.sound_db_mod = slam_sound_db_mod
+	var effect = _fengliu_get_slam_effect(radius)
+	if effect == null:
+		return
 
 	var args = WeaponServiceExplodeArgs.new()
 	args.pos = player.global_position
@@ -196,7 +227,11 @@ func _fengliu_spawn_slam_explosion(player, radius: float) -> void:
 		var main_fallback = Utils.get_scene_node()
 		if main_fallback == null:
 			return
-		explosion = slam_scene.instance()
+		# 用效果自带的场景兜底（效果资源与旧参数二选一都能用）
+		var fallback_scene: PackedScene = effect.explosion_scene
+		if fallback_scene == null:
+			return
+		explosion = fallback_scene.instance()
 		explosion.player_index = player_index
 		explosion.global_position = args.pos
 		explosion.set_damage(args)
@@ -205,8 +240,10 @@ func _fengliu_spawn_slam_explosion(player, radius: float) -> void:
 		main_fallback.add_explosion(explosion)
 		explosion.start_explosion()
 
-	# 来自近战武器
-	explosion._hitbox.from = _fengliu_weapon
+	# 来自近战武器（效果场景不一定有 _hitbox，例如纯特效）
+	var primary_hitbox = explosion.get("_hitbox")
+	if primary_hitbox != null:
+		primary_hitbox.from = _fengliu_weapon
 
 	var main = Utils.get_scene_node()
 	var ground_layer = null
@@ -226,12 +263,14 @@ func _fengliu_spawn_slam_explosion(player, radius: float) -> void:
 		if slam_texture != null:
 			crack_sprite.texture = slam_texture
 
-	explosion.connect("hit_something", _fengliu_weapon, "on_weapon_hit_something", [explosion._hitbox])
-	if not explosion.is_connected("killed_something", _fengliu_weapon, "on_killed_something"):
-		explosion.connect("killed_something", _fengliu_weapon, "on_killed_something", [explosion._hitbox])
+	if primary_hitbox != null:
+		if not explosion.is_connected("hit_something", _fengliu_weapon, "on_weapon_hit_something"):
+			explosion.connect("hit_something", _fengliu_weapon, "on_weapon_hit_something", [primary_hitbox])
+		if not explosion.is_connected("killed_something", _fengliu_weapon, "on_killed_something"):
+			explosion.connect("killed_something", _fengliu_weapon, "on_killed_something", [primary_hitbox])
 
 
-func fengliu_on_finish() -> void:
+func _on_finish() -> void:
 	_fengliu_slam_time = 0.0
 	_fengliu_slam_sweep_started = false
 	_fengliu_slam_impact_done = false

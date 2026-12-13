@@ -13,6 +13,11 @@ export(Array, Resource) var actions = []
 
 const ACTION_SCHEDULER = preload("res://mods-unpacked/FengLiu-FengAddMods/weapons/actions/action_scheduler.gd")
 
+# 与 action.gd / action_scheduler.gd 保持同值（宿主侧独立定义）
+const CAP_TAKEOVER_PROCESS := 8
+const CAP_PROJECTILE := 16384
+const CAP_SHOOT_HOOKS := 131072
+
 var _fengliu_action_scheduler = null
 
 
@@ -32,10 +37,14 @@ func on_projectile_shot(projectile: Node2D) -> void:
 	if active_actions.empty():
 		return
 
+	# 没有动作声明投射物钩子时，连快照都不用存
+	if not _fengliu_action_scheduler.has_cap(CAP_PROJECTILE):
+		return
+
 	# 动作可能在炮弹命中前结束，快照保证命中回调仍能转给发射时动作
 	_fengliu_action_scheduler.store_actions_on_projectile(projectile, active_actions)
 	for action in active_actions:
-		if action != null and is_instance_valid(action) and action.fengliu_is_ranged_action():
+		if action != null and is_instance_valid(action):
 			action.fengliu_on_projectile_shot(projectile)
 
 	if projectile.has_signal("hit_something") and not projectile.is_connected("hit_something", self, "_fengliu_on_action_projectile_hit"):
@@ -47,12 +56,15 @@ func _fengliu_on_action_projectile_hit(thing_hit, damage_dealt, projectile) -> v
 	if _fengliu_action_scheduler == null:
 		return
 
+	# 优先用发射时快照：动作在飞行途中结束、掩码清空后命中仍要回传
 	var actions = _fengliu_action_scheduler.get_actions_from_projectile(projectile)
 	if actions.empty():
+		if not _fengliu_action_scheduler.has_cap(CAP_PROJECTILE):
+			return
 		actions = _fengliu_action_scheduler.get_active_actions()
 
 	for action in actions:
-		if action != null and is_instance_valid(action) and action.fengliu_is_ranged_action():
+		if action != null and is_instance_valid(action):
 			action.fengliu_on_projectile_hit(thing_hit, damage_dealt, projectile)
 
 
@@ -86,6 +98,9 @@ func _process(delta: float) -> void:
 	._process(delta)
 
 	if _fengliu_action_scheduler == null:
+		return
+
+	if not _fengliu_action_scheduler.has_cap(CAP_TAKEOVER_PROCESS):
 		return
 
 	for action in _fengliu_action_scheduler.get_active_actions():
@@ -173,15 +188,18 @@ func shoot() -> void:
 		if not is_equal_approx(animation_multiplier, 1.0):
 			current_stats.animation_speed = saved_animation_speed * animation_multiplier
 
-	for action in active_actions:
-		if action != null and is_instance_valid(action):
-			action.fengliu_on_before_shoot()
+	var has_shoot_hooks: bool = _fengliu_action_scheduler.has_cap(CAP_SHOOT_HOOKS)
+	if has_shoot_hooks:
+		for action in active_actions:
+			if action != null and is_instance_valid(action):
+				action.fengliu_on_before_shoot()
 
 	.shoot()
 
-	for action in active_actions:
-		if action != null and is_instance_valid(action):
-			action.fengliu_on_after_shoot()
+	if has_shoot_hooks:
+		for action in active_actions:
+			if action != null and is_instance_valid(action):
+				action.fengliu_on_after_shoot()
 
 	if saved_animation_speed != null:
 		current_stats.animation_speed = saved_animation_speed

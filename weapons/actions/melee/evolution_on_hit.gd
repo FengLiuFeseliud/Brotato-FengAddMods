@@ -24,7 +24,11 @@ var _fengliu_evolution_behavior = null
 var _fengliu_warned_missing_behavior := false
 
 
-func fengliu_on_hit(thing_hit, _damage_dealt: int) -> void:
+func _declare_caps() -> int:
+	return CAP_HIT
+
+
+func _on_hit(thing_hit, _damage_dealt: int) -> void:
 	if not _fengliu_active:
 		return
 

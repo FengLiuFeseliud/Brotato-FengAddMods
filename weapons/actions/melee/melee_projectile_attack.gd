@@ -42,25 +42,28 @@ func get_args(_player_index: int = -1) -> Array:
 
 
 # 初始化时立即应用索敌/开火射程覆盖，不要求动作处于激活状态
-func fengliu_setup(weapon) -> void:
-	.fengliu_setup(weapon)
+func _declare_caps() -> int:
+	return CAP_PASSIVE_PHYSICS | CAP_STATS_INIT | CAP_AFTER_SHOOT
+
+
+func _on_setup(weapon) -> void:
 	_fengliu_clear_projectile_stats_cache()
 	_fengliu_refresh_range()
 
 
 # 被动物理帧：维持索敌/开火射程覆盖（波次重算后也会重新应用）
-func fengliu_on_passive_physics_process(_delta: float) -> void:
+func _on_passive_physics_process(_delta: float) -> void:
 	_fengliu_refresh_range()
 
 
 # 武器属性重建后清空缓存；下次攻击按新属性重建
-func fengliu_on_weapon_stats_initialized() -> void:
+func _on_weapon_stats_initialized() -> void:
 	_fengliu_clear_projectile_stats_cache()
 	_fengliu_refresh_range()
 
 
 # 每次普通近战攻击后发射子弹（被动钩子）
-func fengliu_on_passive_after_shoot() -> void:
+func _on_passive_after_shoot() -> void:
 	var weapon = _fengliu_weapon
 	if weapon == null or not is_instance_valid(weapon):
 		return

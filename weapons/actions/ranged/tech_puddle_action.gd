@@ -30,6 +30,10 @@ const PUDDLE_BEHAVIOR = preload("res://mods-unpacked/FengLiu-FengAddMods/weapons
 
 
 # 子弹没有形态时兜底：随机可用形态 + 染色 + 写入 meta
+func _declare_caps() -> int:
+	return CAP_PROJECTILE
+
+
 func fengliu_on_projectile_shot(projectile) -> void:
 	if not is_instance_valid(projectile):
 		return

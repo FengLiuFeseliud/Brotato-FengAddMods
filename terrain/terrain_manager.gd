@@ -91,7 +91,7 @@ func plan_for_zone(zone) -> Vector2:
 	return best_position
 
 
-# 已知传送门位置时规划地形（保留旧接口语义）
+# 已知传送门位置时规划地形（调用方按此签名传入）
 func spawn_for_zone(zone, portal_pos: Vector2) -> void:
 	_clear_plan()
 	if container == null or zone == null or terrains.empty():

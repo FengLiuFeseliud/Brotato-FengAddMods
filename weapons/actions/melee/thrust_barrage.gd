@@ -38,8 +38,20 @@ func get_args(_player_index: int = -1) -> Array:
 	return [str(trigger_count), str(duration), str(animation_speed_multiplier)]
 
 
-func fengliu_start() -> void:
-	.fengliu_start()
+func _declare_caps() -> int:
+	# CAP_COUNT_AS_ATTACK：.tres 里 count_as_normal_attack = false，
+	# 连刺期间的自动开火不能计入「普通攻击次数」，否则会污染其它动作的触发计数
+	return CAP_FORCE_SHOOT \
+		| CAP_COUNT_AS_ATTACK \
+		| CAP_LOCK_ROTATION \
+		| CAP_ATTACK_TYPE \
+		| CAP_ANIM_SPEED \
+		| CAP_COOLDOWN \
+		| CAP_TAKEOVER_PROCESS \
+		| 65536  # CAP_AIM_SYNC（宿主专用位：目标切换时重锁定朝向）
+
+
+func _on_start() -> void:
 	if _fengliu_weapon == null or not is_instance_valid(_fengliu_weapon):
 		fengliu_finish()
 		return
@@ -53,7 +65,7 @@ func fengliu_start() -> void:
 		_fengliu_weapon.fengliu_shorten_current_cooldown()
 
 
-func fengliu_update(delta: float) -> void:
+func _on_update(delta: float) -> void:
 	if not _fengliu_active:
 		return
 
@@ -63,26 +75,26 @@ func fengliu_update(delta: float) -> void:
 		fengliu_finish()
 
 
-func fengliu_process(_delta: float) -> void:
+func _on_process(_delta: float) -> void:
 	if not _fengliu_active:
 		return
 
 	_fengliu_update_player_facing(_fengliu_is_locked_facing_right())
 
 
-func fengliu_is_finished() -> bool:
+func _is_finished() -> bool:
 	return _fengliu_time_left <= 0.0
 
 
-func fengliu_can_start() -> bool:
+func _can_start() -> bool:
 	return not _fengliu_active
 
 
-func fengliu_should_take_over_process() -> bool:
+func _should_take_over_process() -> bool:
 	return _fengliu_active
 
 
-func fengliu_get_attack_type_override() -> int:
+func _get_attack_type_override() -> int:
 	if not _fengliu_active:
 		return -1
 
@@ -92,19 +104,19 @@ func fengliu_get_attack_type_override() -> int:
 	return attack_type_override
 
 
-func fengliu_should_force_shoot() -> bool:
+func _should_force_shoot() -> bool:
 	return _fengliu_active
 
 
-func fengliu_should_lock_rotation() -> bool:
+func _should_lock_rotation() -> bool:
 	return _fengliu_active
 
 
-func fengliu_get_locked_rotation() -> float:
+func _get_locked_rotation() -> float:
 	return _fengliu_locked_rotation
 
 
-func fengliu_sync_aim_target() -> void:
+func _sync_aim_target() -> void:
 	if not _fengliu_active:
 		return
 
@@ -208,14 +220,14 @@ func _fengliu_restore_player_facing() -> void:
 		player_sprite.scale.x = saved_sign * abs(player_sprite.scale.x)
 
 
-func fengliu_get_animation_speed_multiplier() -> float:
+func _get_animation_speed_multiplier() -> float:
 	if not _fengliu_active:
 		return 1.0
 		
 	return max(0.01, animation_speed_multiplier)
 
 
-func fengliu_modify_cooldown(base_cooldown: float) -> float:
+func _modify_cooldown(base_cooldown: float) -> float:
 	if not _fengliu_active:
 		return base_cooldown
 
@@ -233,7 +245,7 @@ func fengliu_modify_cooldown(base_cooldown: float) -> float:
 	return max(max(1.0, min_cooldown_ticks), modified_cooldown)
 
 
-func fengliu_on_finish() -> void:
+func _on_finish() -> void:
 	_fengliu_restore_player_facing()
 	_fengliu_time_left = 0.0
 	_fengliu_locked_rotation = 0.0

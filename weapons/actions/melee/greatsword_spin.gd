@@ -44,8 +44,13 @@ func get_args(_player_index: int = -1) -> Array:
 	return [str(trigger_count), str(spin_duration), str(reach_multiplier)]
 
 
-func fengliu_start() -> void:
-	.fengliu_start()
+func _declare_caps() -> int:
+	# .tres 里 block_normal_shoot = true：旋转期间禁止普通攻击
+	# count_as_normal_attack = false：旋转自身的命中不计入触发计数
+	return CAP_BLOCK_SHOOT | CAP_COUNT_AS_ATTACK | CAP_TAKEOVER_PHYSICS | CAP_TAKEOVER_PROCESS
+
+
+func _on_start() -> void:
 	if _fengliu_weapon == null or _fengliu_is_player_dead():
 		fengliu_finish()
 		return
@@ -60,7 +65,7 @@ func fengliu_start() -> void:
 	_fengliu_weapon.enable_hitbox()
 
 
-func fengliu_update(delta: float) -> void:
+func _on_update(delta: float) -> void:
 	if not _fengliu_active:
 		return
 	if _fengliu_weapon == null or _fengliu_is_player_dead():
@@ -85,7 +90,7 @@ func fengliu_update(delta: float) -> void:
 		_fengliu_update_slash_fade()
 
 
-func fengliu_process(_delta: float) -> void:
+func _on_process(_delta: float) -> void:
 	if not _fengliu_active or _fengliu_weapon == null:
 		return
 
@@ -97,19 +102,19 @@ func fengliu_process(_delta: float) -> void:
 		sprite.flip_v = false
 
 
-func fengliu_is_finished() -> bool:
+func _is_finished() -> bool:
 	return _fengliu_spin_time_left <= 0.0
 
 
-func fengliu_can_start() -> bool:
+func _can_start() -> bool:
 	return not _fengliu_active
 
 
-func fengliu_should_take_over_physics() -> bool:
+func _should_take_over_physics() -> bool:
 	return _fengliu_active
 
 
-func fengliu_should_take_over_process() -> bool:
+func _should_take_over_process() -> bool:
 	return _fengliu_active
 
 
@@ -198,7 +203,7 @@ func _fengliu_update_slash_fade() -> void:
 	_fengliu_slash_sprite.modulate.a = clamp(_fengliu_spin_time_left / max(0.05, slash_fade_time), 0.0, 1.0)
 
 
-func fengliu_on_finish() -> void:
+func _on_finish() -> void:
 	_fengliu_spin_time_left = 0.0
 	if _fengliu_weapon != null:
 		_fengliu_weapon.disable_hitbox()

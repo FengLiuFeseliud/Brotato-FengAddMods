@@ -29,8 +29,12 @@ var _fengliu_warned_missing_explosion := false
 const EXPLOSION_EFFECT_META := "fengliu_explosion_bullet_effect"
 
 
-func fengliu_start() -> void:
-	.fengliu_start()
+func _declare_caps() -> int:
+	# CAP_COUNT_AS_ATTACK：.tres 里 count_as_normal_attack = false
+	return CAP_TAKEOVER_SHOOT | CAP_PROJECTILE | CAP_COUNT_AS_ATTACK
+
+
+func _on_start() -> void:
 	_fengliu_fired = false
 
 
@@ -198,5 +202,5 @@ func fengliu_on_projectile_hit(thing_hit, _damage_dealt, projectile) -> void:
 		var _kill_error = explosion.connect("killed_something", host_node, "on_killed_something", [explosion_hitbox])
 
 
-func fengliu_is_finished() -> bool:
+func _is_finished() -> bool:
 	return not _fengliu_active

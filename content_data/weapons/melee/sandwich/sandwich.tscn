@@ -10,7 +10,13 @@
 resource_local_to_scene = true
 shader = ExtResource( 1 )
 shader_param/width = 2.0
-shader_param/outline_color = Color( 1, 1, 1, 1 )
+shader_param/alpha = 1.0
+shader_param/desaturation = 0.0
+shader_param/texture_size = Vector2( 0, 0 )
+shader_param/outline_color_0 = Color( 0, 0, 0, 0 )
+shader_param/outline_color_1 = Color( 0, 0, 0, 0 )
+shader_param/outline_color_2 = Color( 0, 0, 0, 0 )
+shader_param/outline_color_3 = Color( 0, 0, 0, 0 )
 
 [sub_resource type="RectangleShape2D" id=1]
 extents = Vector2( 65.5, 16 )
@@ -24,8 +30,9 @@ script = ExtResource( 3 )
 outline_shader_mat = SubResource( 3 )
 
 [node name="Sprite" parent="." index="0"]
+position = Vector2( -3, 0 )
 texture = ExtResource( 5 )
-offset = Vector2( 25, 0 )
+offset = Vector2( 28, 0 )
 
 [node name="Hitbox" parent="Sprite" index="0"]
 position = Vector2( 29, -1 )
