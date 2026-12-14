@@ -28,6 +28,8 @@ const FENGLIU_FANATIC_TIMER_COLOR := Color( "ffd700" )
 const FENGLIU_FANATIC_HUD_SPACE := 7.0
 # 整图背景工具（线条空间）
 const FENGLIU_TERRAIN_MANAGER = preload("res://mods-unpacked/FengLiu-FengAddMods/terrain/terrain_manager.gd")
+# 影子 Boss 击杀归属解析
+const FENGLIU_SHADOW_ATTRIBUTION = preload("res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/bosses/shadow/shadow_attribution.gd")
 const FENGLIU_WHOLE_BACKGROUND = preload("res://mods-unpacked/FengLiu-FengAddMods/zones/zone_line_space/background_whole_image.gd")
 
 
@@ -575,6 +577,16 @@ func on_gold_picked_up(gold: Node, player_index: int) -> void :
 		fengliu_gold_stats(effect, player_index)
 
 	.on_gold_picked_up(gold, player_index)
+
+
+# 玩家死亡：影子武器/投射物击杀时把来源解析回影子 Boss，
+# 让原版统计按影子 Boss 的 enemy_id_hash 记录（图鉴显示影子 Boss 击杀）
+func _on_player_died(p_player, _args: Entity.DieArgs) -> void :
+	if _args != null and _args.from != null and is_instance_valid(_args.from) and not (_args.from is Enemy):
+		var shadow_attacker = FENGLIU_SHADOW_ATTRIBUTION.resolve_shadow_enemy(_args.from)
+		if shadow_attacker != null:
+			_args.from = shadow_attacker
+	._on_player_died(p_player, _args)
 
 
 # 扩展敌人死亡后

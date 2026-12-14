@@ -171,10 +171,11 @@ func fengliu_weapon_hit_slow(thing_hit: Node, effect) -> void:
 
 # 刀叉命中链路：每只敌人只建一次状态对象，命中时只做“有变化”的写入
 class FengliuWeakenClipState:
-	var names := PoolStringArray()
-	var bases := PoolRealArray()
-	var int_flags := PoolByteArray()
-	var applied := PoolRealArray()
+	# 用普通 Array：Pool*Array 是值类型，`state.names.append(...)` 改的是临时副本，写不回去
+	var names: = []
+	var bases: = []
+	var int_flags: = []
+	var applied: = []
 	var stats_ready := false
 	var sprite: Sprite = null
 	var sprite_ready := false
@@ -290,17 +291,18 @@ func _fengliu_snapshot_enemy_stats(state: FengliuWeakenClipState, stats: Object,
 		if exclude_health and property_name == "max_health":
 			continue
 
-		var property_type: int = property.type
-		if property_type != TYPE_INT and property_type != TYPE_REAL:
-			continue
-
 		var value = stats.get(property_name)
 		if value == null:
 			continue
 
+		# 用运行时值类型判定：脚本变量的声名类型在 get_property_list() 里可能是 TYPE_NIL
+		var value_type: int = typeof(value)
+		if value_type != TYPE_INT and value_type != TYPE_REAL:
+			continue
+
 		state.names.append(property_name)
 		state.bases.append(float(value))
-		state.int_flags.append(1 if property_type == TYPE_INT else 0)
+		state.int_flags.append(1 if value_type == TYPE_INT else 0)
 		# 首轮一定写入，用 INF 占位避免和 0 撞值
 		state.applied.append(INF)
 

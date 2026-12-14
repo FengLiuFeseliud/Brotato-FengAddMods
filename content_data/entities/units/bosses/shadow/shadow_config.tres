@@ -1,0 +1,37 @@
+[gd_resource type="Resource" load_steps=6 format=2]
+
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/bosses/shadow/shadow_config.gd" type="Script" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/bosses/shadow/shadow_weapons_container.tscn" type="PackedScene" id=2]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/enemies/fighter_jet/fighter_jet.tscn" type="PackedScene" id=3]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/bosses/shadow/shadow_mutation_laser.tscn" type="PackedScene" id=4]
+
+[resource]
+script = ExtResource( 1 )
+break_delay = 0.18
+break_invincible_time = 0.6
+lives_label_theme = "res://resources/themes/small_label_theme.tres"
+lives_label_gap = 14.0
+lives_label_screen_margin = 8.0
+lives_label_outline_size = 6
+lives_label_outline_color = Color( 0, 0, 0, 1 )
+min_lives = 3
+shadow_darken = Color( 0.38, 0.38, 0.38, 0.82 )
+max_weapons = 99
+keep_distance = 26.0
+spawn_offset = 96.0
+weapons_container_scene = ExtResource( 2 )
+jet_scene = ExtResource( 3 )
+jet_count = 2
+jet_interval = 3.0
+jet_spawn_radius = 160.0
+jet_spawn_margin = 40.0
+laser_scene = ExtResource( 4 )
+laser_count_phase_one = 3
+laser_count_phase_two = 5
+laser_spin_speed_phase_one = 0.5
+laser_spin_speed_phase_two = 0.8
+laser_tick_interval = 0.4
+laser_charge_time = 0.5
+laser_fire_time = 1.6
+laser_cooldown_time = 1.0
+laser_corner_margin = 60.0

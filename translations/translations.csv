@@ -449,3 +449,15 @@ EFFECT_SANDWICH_STAT_POOL_UPGRADE_PURPLE,"When health is at or below {0}, restor
 EFFECT_SANDWICH_STAT_POOL_UPGRADE_RED,"When health is at or below {0}, restore twice the healing a consumable would restore, consume this weapon and gain the {1} upgrades of all primary stats","生命值降至{0}或以下时，恢复双倍消耗品治疗量并消耗本武器获得所有主要属性的{1}阶升级项"
 WEAPON_KNIFE_FORK,Knife Fork,刀叉
 EFFECT_FENGLIU_KNIFE_FORK_HIT,"On hit, scale all of the enemy's stats by its remaining-health percentage and trim its sprite top-down by the same amount","命中时按敌人剩余血量百分比削弱其全属性，并将敌人碰撞体积裁切到剩余血量百分比"
+FENGLIU_SHADOW_BOSS_NAME,Shadow Boss,影子
+FENGLIU_SHADOW_BOSS_BEHAVIOUR_DESCRIPTION,"Mutation 0:
+Spawns one shadow per player; each shadow copies that player's weapons and attacks with them, and charges at players like the Dead Whale.
+Mutation 1:
+Charges and summons 2 Fighter Jets every 3 seconds, while firing 3 rotating lasers that move with each shadow.
+Mutation 2:
+Shadows keep charging and moving while 5 faster rotating lasers stay fixed at each shadow's corner.","异变0：
+为每个玩家生成一个影子，复制该玩家的武器进行攻击，并向玩家冲刺。
+异变1：
+继续冲刺，每 3 秒召唤 2 架战斗机，同时释放 3 道跟随影子移动的旋转激光。
+异变2：
+影子继续冲刺移动，同时以各自角落为固定中心释放 5 道更快的旋转激光。"

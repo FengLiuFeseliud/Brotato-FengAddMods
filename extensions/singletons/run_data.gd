@@ -2064,3 +2064,17 @@ func get_state() -> Dictionary:
 		state["current_zone"] = fengliu_fanatic_run_zone
 		state["current_background"] = fengliu_fanatic_run_background
 	return state
+
+
+# 线条空间只登记了一个影子 Boss：固定只刷它。
+# 原版双 Boss 效果会对 zones 里只有 1 个 Boss 的区域第二次取随机值 -> 空数组崩溃。
+func get_bosses_to_spawn(double_boss: bool) -> Array:
+	if fengliu_is_line_space_zone():
+		return ["boss_fengliu_shadow"]
+	return .get_bosses_to_spawn(double_boss)
+
+
+func fengliu_is_line_space_zone() -> bool:
+	if not ZoneService.has_method("fengliu_get_line_space_zone_id"):
+		return false
+	return int(current_zone) == int(ZoneService.call("fengliu_get_line_space_zone_id"))

@@ -1,0 +1,7 @@
+[gd_scene load_steps=3 format=2]
+
+[ext_resource path="res://projectiles/laser_enemy/enemy_laser.tscn" type="PackedScene" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/bosses/shadow/shadow_mutation_laser.gd" type="Script" id=2]
+
+[node name="ShadowMutationLaser" instance=ExtResource( 1 )]
+script = ExtResource( 2 )

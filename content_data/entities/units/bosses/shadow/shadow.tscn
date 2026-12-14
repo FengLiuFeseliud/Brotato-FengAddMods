@@ -1,0 +1,38 @@
+[gd_scene load_steps=6 format=2]
+
+[ext_resource path="res://entities/units/enemies/bosses/boss.tscn" type="PackedScene" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/bosses/shadow/shadow.gd" type="Script" id=2]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/bosses/shadow/shadow_stats.tres" type="Resource" id=3]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/bosses/shadow/shadow_config.tres" type="Resource" id=4]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/bosses/shadow/shadow_movement_behavior.gd" type="Script" id=5]
+[ext_resource path="res://entities/units/enemies/attack_behaviors/charging_attack_behavior.gd" type="Script" id=6]
+
+[node name="ShadowBoss" instance=ExtResource( 1 )]
+enemy_id = "fengliu_shadow_boss"
+stats = ExtResource( 3 )
+use_fullscreen_lifebar = true
+script = ExtResource( 2 )
+fengliu_config = ExtResource( 4 )
+
+[node name="MovementBehavior" parent="." index="6"]
+script = ExtResource( 5 )
+
+[node name="MutationDashBehavior" type="Node2D" parent="."]
+script = ExtResource( 6 )
+cooldown = 90.0
+long_cooldown_every_x_shoots = 2
+long_cooldown = 240.0
+max_cd_randomization = 0
+min_range = 0
+max_range = 1000
+range_X = -1
+range_Y = -1
+attack_anim_speed = 2.5
+charge_duration = 0.6
+charge_speed = 400.0
+target_calculation_timing = 0
+target = 0
+rand_target_size = -1
+only_positions_in_target_direction = false
+scale_charge_duration_with_range = true
+recovery_duration = 0.05

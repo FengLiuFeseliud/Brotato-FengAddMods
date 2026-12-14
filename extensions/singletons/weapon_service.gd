@@ -240,3 +240,30 @@ func fengliu_apply_relay_attack_speed_to_cooldown(structure: Object, base_cooldo
 		return base_cooldown
 
 	return apply_attack_speed_mod_to_cooldown(base_cooldown, percent / 100.0)
+
+
+# 影子 Boss 武器发出的子弹换到敌方投射物层(16)：影子在武器实例上打了
+# fengliu_shadow_weapon meta，这里按来源武器决定层，覆盖投射物回池复用时的层还原
+func spawn_projectile(
+	pos: Vector2,
+	weapon_stats: RangedWeaponStats,
+	direction: float,
+	from: Node,
+	args: WeaponServiceSpawnProjectileArgs
+) -> Node:
+	var projectile = .spawn_projectile(pos, weapon_stats, direction, from, args)
+	if projectile == null:
+		return projectile
+
+	var is_shadow_weapon: bool = from != null and is_instance_valid(from) and from.has_meta("fengliu_shadow_weapon")
+	if not is_shadow_weapon:
+		return projectile
+
+	# 延迟生成的子弹此时还没入树(_hitbox 尚未 ready)，等入树后再设置
+	if projectile.is_inside_tree():
+		projectile.set_collision_layer(Utils.ENEMY_PROJECTILES_BIT)
+	else:
+		projectile.call_deferred("set_collision_layer", Utils.ENEMY_PROJECTILES_BIT)
+
+	return projectile
+

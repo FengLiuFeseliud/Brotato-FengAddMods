@@ -7,6 +7,9 @@ const FENGLIU_MOD_DIR = "res://mods-unpacked/FengLiu-FengAddMods/"
 const FENGLIU_LINE_SPACE_ZONE_PATH = FENGLIU_MOD_DIR + "zones/zone_line_space/zone_line_space_data.tres"
 # 与 zone_line_space_data.tres 及 boss/elite .tres 的 my_id/zone_id 保持一致
 const FENGLIU_LINE_SPACE_ZONE_ID: int = 3
+# 20 关影子 Boss：按原版区域的方式登记成 EnemyData，并同步进 ZoneService.bosses 供 wave_manager 查表
+const FENGLIU_SHADOW_BOSS_DATA_PATH = FENGLIU_MOD_DIR + "content_data/entities/units/bosses/shadow/shadow_data.tres"
+const FENGLIU_SHADOW_BOSS_ID = "boss_fengliu_shadow"
 
 # 1.2.0 没有旧 DLCData 的 entities_items 通道，图鉴条目在本 mod 注册区域时手动追加
 const FENGLIU_LINE_SPACE_ENTITY_ITEMS = [
@@ -27,6 +30,7 @@ const FENGLIU_LINE_SPACE_ENTITY_ITEMS = [
 	"res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/enemies/rail_train/rail_train_car_item.tres",
 	"res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/enemies/truck/truck_item.tres",
 	"res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/enemies/armed_vehicle/armed_vehicle_item.tres",
+	"res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/bosses/shadow/shadow_item.tres",
 ]
 
 
@@ -66,6 +70,7 @@ func fengliu_ensure_line_space_zone_registered():
 		_fengliu_zone_registration_logged = true
 		ModLoaderLog.info("Line space zone registered: my_id=%d index=%d name=%s bosses=%d elites=%d" % [int(zone.my_id), zones.find(zone), str(zone.name), zone.bosses.size(), zone.elites.size()], FENGLIU_MOD_ID)
 
+	_fengliu_register_shadow_boss_data()
 	_fengliu_register_entity_items()
 
 	return zone
@@ -150,6 +155,24 @@ func _fengliu_register_entity_items() -> void :
 
 	if added > 0:
 		ModLoaderLog.info("Line space entity items registered: added=%d total=%d" % [added, ItemService.entities.size()], FENGLIU_MOD_ID)
+
+
+# 把影子 Boss 的 EnemyData 追加进 ZoneService.bosses：wave_manager.create_boss_wave_unit_data()
+# 用 my_id_hash 在 ZoneService.bosses 里查场景，缺这一条会在最后一关刷 Boss 时报 boss.scene 为空
+func _fengliu_register_shadow_boss_data() -> void :
+	var boss_data = load(FENGLIU_SHADOW_BOSS_DATA_PATH)
+	if boss_data == null:
+		ModLoaderLog.error("Failed to load shadow boss data: %s" % FENGLIU_SHADOW_BOSS_DATA_PATH, FENGLIU_MOD_ID)
+		return
+
+	# EnemyData 的 my_id_hash 是 call_deferred 生成的，这里同步算好，避免查表早于 defer
+	boss_data.my_id_hash = Keys.generate_hash(boss_data.my_id)
+
+	if bosses == null:
+		bosses = []
+	if not bosses.has(boss_data):
+		bosses.push_back(boss_data)
+		ModLoaderLog.info("Shadow boss registered in ZoneService.bosses: my_id=%s total=%d" % [str(boss_data.my_id), bosses.size()], FENGLIU_MOD_ID)
 
 
 func _fengliu_apply_zone_id(p_zone_id: int) -> void :
