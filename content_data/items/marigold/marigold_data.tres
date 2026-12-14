@@ -26,3 +26,4 @@ max_nb = -1
 item_appearances = [  ]
 tags = [ "consumable", "structure" ]
 minimum_difficulty = 0
+cannot_be_copied_by_mutation = true

@@ -5,6 +5,7 @@ extends ItemData
 export (bool) var one_elements = false
 export (bool) var is_hit_lost_item = false
 export (bool) var hide_in_codex = false
+export (bool) var cannot_be_copied_by_mutation = false
 var is_box_get = false
 
 

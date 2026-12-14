@@ -51,6 +51,14 @@ func _fengliu_refresh_meca_stats() -> void:
 			meca_stat_categories[category] = stats
 
 
+# 覆盖：带 ModItemData.cannot_be_copied_by_mutation 标记的道具不参与异变复制
+func copy_effect_for_tumor(item_data: ItemParentData, player_index: int) -> Effect:
+	if item_data.get("cannot_be_copied_by_mutation") == true:
+		return null
+
+	return .copy_effect_for_tumor(item_data, player_index)
+
+
 # 本 mod 的 key-less 效果以 custom_key 作为唯一键：判定前临时借用 custom_key 的 hash，
 # 使其能走完原版判定链（脚本声明 / 文本 / 正负号 / 上限 / 黑名单），原版 key-less 效果不受影响
 func can_effect_be_copied_by_mutation(effect: Effect, player_index: int = - 1) -> bool:
