@@ -33,6 +33,7 @@ var _fengliu_shadow_dying := false
 var _fengliu_proxy: Node2D = null
 var _fengliu_weapons_container: Node2D = null
 var _fengliu_current_weapons: Array = []
+var _fengliu_melee_path_positions: Dictionary = {}
 var _fengliu_freeze_paused_weapons: Array = []
 var _fengliu_look_copies: Array = []
 var _fengliu_animation_idle := "idle"
@@ -458,6 +459,7 @@ func _fengliu_cleanup_shadow_nodes() -> void :
 	for weapon in _fengliu_current_weapons:
 		_fengliu_free_node(weapon)
 	_fengliu_current_weapons.clear()
+	_fengliu_melee_path_positions.clear()
 	_fengliu_freeze_paused_weapons.clear()
 	_fengliu_free_node(_fengliu_weapons_container)
 	_fengliu_weapons_container = null
@@ -723,6 +725,7 @@ func _physics_process(delta: float) -> void :
 		_fengliu_update_mutation_lasers(delta)
 	if is_instance_valid(_fengliu_proxy):
 		_fengliu_proxy.set("_current_movement", _current_movement)
+	_fengliu_update_melee_evolution_puddles()
 	_fengliu_update_move_animation()
 
 
@@ -1018,6 +1021,40 @@ func _fengliu_configure_weapon(weapon) -> void :
 			# 武器节点已抵消影子根缩放，Range 的本地半径就是世界探测半径
 			shape_node.shape.radius = max(1.0, float(weapon.current_stats.max_range) + 200.0)
 
+	# 远程武器由影子自己接管投射物命中信号，按原版敌方子弹口径生成小水坑
+	_fengliu_connect_ranged_evolution(weapon)
+
+
+# 连接远程武器的投射物发射信号；不依赖 weapon.gd 扩展
+func _fengliu_connect_ranged_evolution(weapon) -> void :
+	if weapon == null or not is_instance_valid(weapon):
+		return
+	if not (weapon.current_stats is RangedWeaponStats):
+		return
+	var shooting_behavior = weapon.get_node_or_null("ShootingBehavior")
+	if shooting_behavior == null or not shooting_behavior.has_signal("projectile_shot"):
+		return
+	if not shooting_behavior.is_connected("projectile_shot", self, "_fengliu_on_shadow_projectile_shot"):
+		shooting_behavior.connect("projectile_shot", self, "_fengliu_on_shadow_projectile_shot")
+
+
+func _fengliu_on_shadow_projectile_shot(projectile) -> void :
+	if projectile == null or not is_instance_valid(projectile):
+		return
+	if not projectile.has_signal("hit_something"):
+		return
+	if projectile.is_connected("hit_something", self, "_fengliu_on_shadow_projectile_hit"):
+		return
+	projectile.connect("hit_something", self, "_fengliu_on_shadow_projectile_hit", [projectile])
+
+
+func _fengliu_on_shadow_projectile_hit(thing_hit, _damage_dealt, _projectile) -> void :
+	if _fengliu_shadow_dying:
+		return
+	if thing_hit == null or not is_instance_valid(thing_hit):
+		return
+	fengliu_spawn_ranged_evolution_puddle(thing_hit.global_position)
+
 
 func _fengliu_get_pool_stats():
 	var leader = _fengliu_get_pool_leader()
@@ -1026,12 +1063,75 @@ func _fengliu_get_pool_stats():
 	return current_stats
 
 
+# 影子远程武器命中时由武器扩展回调：按原版敌方子弹口径在命中点生成小水坑
+func fengliu_spawn_ranged_evolution_puddle(hit_position: Vector2) -> void :
+	spawn_evolution_puddle_at(hit_position, true)
+
+
+# 影子近战挥击：跟踪攻击判定点（Sprite/Hitbox）的实际移动轨迹，
+# 每次攻击动作结束时只在轨迹中点生成一个原版大尺寸水坑（横扫为弧线中点、突刺为直线中点）。
+func _fengliu_update_melee_evolution_puddles() -> void :
+	if _fengliu_shadow_dying:
+		_fengliu_melee_path_positions.clear()
+		return
+	var is_evolved: bool = _is_meca or _is_mutant
+	for weapon in _fengliu_current_weapons:
+		if weapon == null or not is_instance_valid(weapon):
+			continue
+		if not (weapon.get("current_stats") is MeleeWeaponStats):
+			continue
+		var hitbox = weapon.get_node_or_null("Sprite/Hitbox")
+		var is_active: bool = (
+			hitbox != null
+			and bool(weapon.get("_is_shooting"))
+			and not bool(hitbox.call("is_disabled"))
+		)
+		if is_active:
+			if not is_evolved:
+				continue
+			var pos: Vector2 = hitbox.global_position
+			if not _fengliu_melee_path_positions.has(weapon):
+				_fengliu_melee_path_positions[weapon] = [pos]
+				continue
+			var path: Array = _fengliu_melee_path_positions[weapon]
+			if pos.distance_squared_to(path[path.size() - 1]) > 0.0001:
+				path.append(pos)
+			continue
+		if not _fengliu_melee_path_positions.has(weapon):
+			continue
+		var played_path: Array = _fengliu_melee_path_positions[weapon]
+		_fengliu_melee_path_positions.erase(weapon)
+		if not is_evolved:
+			continue
+		spawn_evolution_puddle_at(_fengliu_get_path_midpoint(played_path), false)
+
+
+# 按实际移动路径长度取中点：横扫取弧线中点、突刺取直线中点
+func _fengliu_get_path_midpoint(path: Array) -> Vector2:
+	if path.size() == 0:
+		return global_position
+	if path.size() == 1:
+		return path[0]
+	var total_distance: float = 0.0
+	for i in range(1, path.size()):
+		total_distance += path[i - 1].distance_to(path[i])
+	if total_distance <= 0.0001:
+		return path[0]
+	var half_distance: float = total_distance * 0.5
+	var walked: float = 0.0
+	for i in range(1, path.size()):
+		var from_pos: Vector2 = path[i - 1]
+		var to_pos: Vector2 = path[i]
+		var segment_length: float = from_pos.distance_to(to_pos)
+		if segment_length <= 0.0001:
+			continue
+		if walked + segment_length >= half_distance:
+			return from_pos.linear_interpolate(to_pos, (half_distance - walked) / segment_length)
+		walked += segment_length
+	return path[path.size() - 1]
+
+
 # ── 异变 0 / 1 / 2 ─────────────────────────────────────────────────────────
-
-# 影子不生成进化酸液/汽油水洼（尸变鲸鱼冲刺行为每 30 帧会调用一次）
-func spawn_evolution_puddle_at(_pos: Vector2, _is_small: bool = true) -> void :
-	pass
-
 
 func _fengliu_get_mutation_corner() -> Vector2:
 	var margin: float = float(_fengliu_cfg.laser_corner_margin)

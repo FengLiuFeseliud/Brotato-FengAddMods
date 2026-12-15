@@ -9,6 +9,7 @@
 
 [node name="ShadowBoss" instance=ExtResource( 1 )]
 enemy_id = "fengliu_shadow_boss"
+is_elite = false
 stats = ExtResource( 3 )
 use_fullscreen_lifebar = true
 script = ExtResource( 2 )

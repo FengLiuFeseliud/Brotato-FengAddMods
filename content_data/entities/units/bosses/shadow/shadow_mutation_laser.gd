@@ -181,6 +181,14 @@ func _physics_process(delta: float) -> void :
 				_fengliu_begin_charge()
 
 
-func _on_Hitbox_hit_something(_thing_hit: Node, _damage_dealt: int) -> void :
-	# 持续光束不因命中而消失
-	pass
+func _on_Hitbox_hit_something(thing_hit: Node, damage_dealt: int) -> void :
+	# 持续光束不因命中而消失；每次造成伤害时按原版小水坑规格在命中点生成进化水坑
+	if damage_dealt <= 0 or _hitbox == null or thing_hit == null or not is_instance_valid(thing_hit):
+		return
+
+	var from = _hitbox.from
+	if is_instance_valid(from) and "_is_charmed" in from and from._is_charmed:
+		return
+		
+	if is_instance_valid(from) and from.has_method("spawn_evolution_puddle_at"):
+		from.spawn_evolution_puddle_at(thing_hit.global_position, true)
