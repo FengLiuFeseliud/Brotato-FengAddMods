@@ -19,6 +19,7 @@ shadow_darken = Color( 0.38, 0.38, 0.38, 0.82 )
 max_weapons = 99
 keep_distance = 26.0
 spawn_offset = 96.0
+shadow_scale = 1.50
 weapons_container_scene = ExtResource( 2 )
 jet_scene = ExtResource( 3 )
 jet_count = 2

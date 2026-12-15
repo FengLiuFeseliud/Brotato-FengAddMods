@@ -89,6 +89,7 @@ var _fengliu_fanatic_portal = null
 var _fengliu_fanatic_check_accum: float = 0.0
 var _fengliu_fanatic_extra_timer: Timer = null
 var _fengliu_fanatic_extra_active: bool = false
+# 生成当前传送门的玩家（任何人使用传送门返回后扣他的狂热）
 var _fengliu_fanatic_owner_index: int = -1
 var _fengliu_fanatic_last_entry_ticks: int = 0
 var _fengliu_fanatic_zone_swapped: bool = false
@@ -1419,6 +1420,7 @@ func _fengliu_fanatic_spawn_portal(player_index: int) -> void:
 	portal.global_position = portal_position
 	var _error = portal.connect("fengliu_portal_entered", self, "_fengliu_on_fanatic_portal_entered")
 	_fengliu_fanatic_portal = portal
+	_fengliu_fanatic_owner_index = player_index
 
 
 # 在原版地图尺寸内随机刷新，且不落在坑洞上
@@ -1539,7 +1541,6 @@ func _fengliu_fanatic_wave_ending() -> bool:
 # 进入额外计时：暂停波次计时并换区域，玩家保持在传送门位置
 func _fengliu_fanatic_start_extra_time(player) -> void:
 	_fengliu_fanatic_extra_active = true
-	_fengliu_fanatic_owner_index = player.player_index
 
 	_fengliu_fanatic_saved_texture = _tile_map.tile_set.tile_get_texture(0)
 	_fengliu_fanatic_saved_outline = _tile_map.outline.modulate
@@ -1835,6 +1836,7 @@ func _fengliu_fanatic_abort_extra() -> void:
 	if _fengliu_fanatic_portal != null and is_instance_valid(_fengliu_fanatic_portal):
 		_fengliu_fanatic_portal.queue_free()
 	_fengliu_fanatic_portal = null
+	_fengliu_fanatic_owner_index = -1
 
 	if not _fengliu_fanatic_extra_active and not _fengliu_fanatic_zone_swapped:
 		return

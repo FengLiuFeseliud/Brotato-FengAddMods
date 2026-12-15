@@ -408,7 +408,7 @@ EFFECT_WATER_EXPLODING,"On hit, {0} chance to explode and leave a puddle for {1}
 WEAPON_ICE_HAMMER,Ice Pick,碎冰镐
 EFFECT_FROZEN_KILL_PROJECTILE,"On killing a frozen enemy, fires {0} projectile dealing {1} ({2}) damage",击杀被冰冻的敌人后发射{0}发冰锥，造成{1}（{2}）伤害
 EFFECT_FROZEN_BONUS_DAMAGE,"Deals {0}x damage to frozen enemies",对冰冻目标造成{0}倍伤害
-EFFECT_FENGLIU_FREEZE_MECHANIC_NOTE,"[color=gray]Freeze roots the enemy and tints it blue for 1.5s; elites and bosses are halved. If the enemy is already burning or is ignited while frozen, it takes one double burn tick and the burn is cancelled (affected by Multi Burn and other burn effects).[/color]","[color=gray]冰冻使敌人定身1.5秒，精英与 Boss 时长减半，若敌人已点燃或冰冻后点燃，将造成一次双倍的燃烧伤害后取消点燃（吃多重燃烧与其它燃烧效果）[/color]"
+EFFECT_FENGLIU_FREEZE_MECHANIC_NOTE,"[color=gray]Freeze roots the enemy for 1.5s; after thawing, the enemy is immune to freeze for 0.75s. If the enemy is already burning or is ignited while frozen, it takes one double burn tick and the burn is cancelled (affected by Multi Burn and other burn effects).[/color]","[color=gray]冰冻使敌人定身1.5秒，解冻后0.75秒内免疫冰冻。若敌人已点燃或冰冻后点燃，将造成一次双倍的燃烧伤害后取消点燃（吃多重燃烧与其它燃烧效果）[/color]"
 EFFECT_FENGLIU_WET_MECHANIC_NOTE,"[color=gray]Wet enemies cannot be ignited and their burning is cancelled; when a wet enemy is frozen, freeze spreads to nearby wet enemies with your freeze chance[/color]","[color=gray]潮湿期间无法被点燃，且会取消已有的燃烧，潮湿目标被冰冻时，会按冰冻概率把冰冻传递给附近的潮湿敌人[/color]"
 FIGHTER_JET_NAME,Fighter Jet,战斗机
 FIGHTER_JET_BEHAVIOUR_DESCRIPTION,"Takes off and hovers above the player, firing a long stream of bullets; melee weapons cannot lock on while airborne.",起飞后悬停在玩家头顶并连续发射长串子弹，空中时近战武器无法锁定。

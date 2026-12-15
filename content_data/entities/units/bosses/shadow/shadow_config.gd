@@ -17,6 +17,7 @@ export (Color) var shadow_darken := Color(0.38, 0.38, 0.38, 0.82)
 export (int) var max_weapons := 6
 export (float) var keep_distance := 26.0
 export (float) var spawn_offset := 96.0
+export (float) var shadow_scale := 3.0
 
 # 静态场景引用
 export (PackedScene) var weapons_container_scene

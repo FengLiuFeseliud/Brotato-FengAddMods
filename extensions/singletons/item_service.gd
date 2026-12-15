@@ -1771,6 +1771,8 @@ func _fengliu_collect_content_file(file_path: String, content: Dictionary) -> vo
 		if _fengliu_is_character_dlc_available(data):
 			content["characters"].push_back(data)
 	elif data is WeaponData:
+		# 属性池升级效果：.tres 的 value 统一留 0，品阶按武器 tier 补齐（tooltip 罗马数字 / 发放升级项）
+		_fengliu_sync_stat_pool_effect_tier(data)
 		content["weapons"].push_back(data)
 	elif data is SetData:
 		content["sets"].push_back(data)
@@ -1780,6 +1782,18 @@ func _fengliu_collect_content_file(file_path: String, content: Dictionary) -> vo
 		return
 	elif data is ItemData:
 		content["items"].push_back(data)
+
+
+# 属性池升级效果：品阶跟随武器 tier（tres 写 0；诅咒等外部加成的 value 在复制后另行叠加）
+func _fengliu_sync_stat_pool_effect_tier(weapon) -> void:
+	if weapon == null or weapon.effects == null:
+		return
+
+	var weapon_tier := int(clamp(weapon.tier, 0, 3))
+	for effect in weapon.effects:
+		# 用 custom_key 比对：tres 刚加载时 custom_key_hash 还是空哈希
+		if effect != null and str(effect.custom_key) == "fengliu_weapon_stat_pool_upgrade":
+			effect.value = weapon_tier
 
 
 # 只收集本 mod 目录下的资源，避免把原版内容重复塞进套组

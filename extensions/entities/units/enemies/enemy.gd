@@ -22,6 +22,7 @@ const FENGLIU_KNOCKBACK_DECAY_STEP := 0.1
 const FENGLIU_KNOCK_OUT_DEATH_KNOCKBACK := 1.5
 const FENGLIU_FREEZE_TINT := Color(0.55, 0.82, 1.0)
 const FENGLIU_FREEZE_DURATION := 1.5
+const FENGLIU_FREEZE_IMMUNITY_TIME := 0.75
 const FENGLIU_FREEZE_PARTICLES_SCENE = preload("res://mods-unpacked/FengLiu-FengAddMods/particles/freeze/unit_freeze_particles.tscn")
 # 冰冻音效：复制自原版燃烧音（首次冻结 / 刷新 / 冰冻中受燃烧都播放）
 const FENGLIU_FREEZE_SOUND_PATHS := [
@@ -31,6 +32,7 @@ const FENGLIU_FREEZE_SOUND_PATHS := [
     "res://mods-unpacked/FengLiu-FengAddMods/resources/sounds/freeze/freeze_04.wav",
 ]
 const FENGLIU_FREEZE_SOUND_MIN_INTERVAL_MSEC := 150
+
 # 潮湿（Wet）：武器命中必定施加，持续 N 秒，期间显示雨滴粒子
 const FENGLIU_WET_DEFAULT_DURATION := 2.0
 const FENGLIU_WET_PARTICLES_SCENE = preload("res://mods-unpacked/FengLiu-FengAddMods/particles/wet/unit_wet_particles.tscn")
@@ -49,6 +51,7 @@ var _fengliu_scene_should_collide_with_borders := true
 # 冰冻状态（定身型）
 var _fengliu_is_frozen := false
 var _fengliu_freeze_timer: Timer = null
+var _fengliu_freeze_immune_until_msec := 0
 var _fengliu_freeze_particles: CPUParticles2D = null
 var _fengliu_freeze_saved_anim_speed := 1.0
 var _fengliu_freeze_sounds: Array = []
@@ -262,6 +265,7 @@ func respawn() -> void :
     should_collide_with_borders = _fengliu_scene_should_collide_with_borders
     # 冰冻状态不能跨池化复用（否则下一个敌人复活即「蓝身 + 物理处理关闭」）
     fengliu_clear_freeze()
+    _fengliu_freeze_immune_until_msec = 0
     fengliu_clear_wet()
 
 
@@ -645,24 +649,19 @@ func fengliu_is_elite_or_boss() -> bool:
     return "is_elite" in self
 
 
-# 施加冰冻：重复命中只刷新时长
+# 施加冰冻：冻结中不再刷新时长，解冻后短暂免疫，避免连续命中无限控住
 func fengliu_apply_freeze(duration: float, source_player_index: int = -1) -> void:
     if duration <= 0.0 or dead or _pending_die:
         return
+    if _fengliu_is_frozen:
+        return
+    if OS.get_ticks_msec() < _fengliu_freeze_immune_until_msec:
+        return
 
-    # 传递时使用减半前的时长，避免精英/Boss 被减半两次
     var spread_duration: float = duration
 
-    # 精英与 Boss 冰冻时长减半（刷新时长同样按减半后的值比较）
-    if fengliu_is_elite_or_boss():
-        duration *= 0.5
-
-    # 首次冻结与刷新都播放冰霜音效（150ms 节流）
+    # 第一次真正冻结时播放冰霜音效
     fengliu_play_freeze_sound()
-
-    if _fengliu_is_frozen:
-        fengliu_refresh_freeze_time(duration)
-        return
 
     # R2：先把原燃烧上下文拷出来（随后的燃烧跳伤会替换并清空燃烧状态）
     var had_burning: bool = _burning != null
@@ -727,16 +726,7 @@ func fengliu_spread_freeze_to_wet_neighbors(duration: float, source_player_index
         other.fengliu_apply_freeze(duration, source_player_index)
 
 
-# 冰冻中再次命中：时长刷新为「剩余 / 新时长」中的较大值
-func fengliu_refresh_freeze_time(duration: float) -> void:
-    fengliu_ensure_freeze_timer()
-    var remaining: float = _fengliu_freeze_timer.time_left
-    if duration > remaining:
-        _fengliu_freeze_timer.wait_time = duration
-        _fengliu_freeze_timer.start()
-
-
-# 解除冰冻（幂等）：恢复物理处理、去色、恢复动画、停粒子
+# 解除冰冻（幂等）：恢复物理处理、去色、恢复动画、停粒子；解冻后进入短暂免疫
 func fengliu_clear_freeze() -> void:
     if _fengliu_freeze_timer != null and is_instance_valid(_fengliu_freeze_timer):
         _fengliu_freeze_timer.stop()
@@ -745,6 +735,7 @@ func fengliu_clear_freeze() -> void:
         return
 
     _fengliu_is_frozen = false
+    _fengliu_freeze_immune_until_msec = OS.get_ticks_msec() + int(round(FENGLIU_FREEZE_IMMUNITY_TIME * 1000.0))
     set_physics_process(true)
     remove_color_modulation(FENGLIU_FREEZE_TINT)
     fengliu_resume_animation()

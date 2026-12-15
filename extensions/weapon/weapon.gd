@@ -401,12 +401,20 @@ func _fengliu_collect_collision_shapes(root: Node, entries: Array) -> void:
 			entries.append([child, child.position, child.scale])
 		elif child.get_child_count() > 0:
 			_fengliu_collect_collision_shapes(child, entries)
+
+			
 # 扩展武器属性初始化（计入商店空位增伤）
 func init_stats(at_wave_begin: bool = true) -> void :
 	# 累加各效果提供的增伤
 	var add_damage = 0
 
 	for effect in effects:
+		# 属性池升级效果：.tres 的 value 留 0，品阶跟随武器 tier（诅咒等外部加成的 value 更大时取较大者）
+		if effect != null and effect.custom_key_hash == effect_fengliu_weapon_stat_pool_upgrade:
+			var weapon_tier := int(clamp(tier, 0, 3))
+			if int(effect.value) < weapon_tier:
+				effect.value = weapon_tier
+
 		if effect.custom_key_hash == effect_fengliu_waepon_shop_empty_slot_add_damage:
 			add_damage += effect.get_add_damage(player_index)
 
@@ -515,10 +523,10 @@ func _fengliu_is_highest_stat_pool_weapon(effect, health_percent: float) -> bool
 		if health_percent > float(other_effect.hp_threshold_pct):
 			continue
 
-		if int(other_effect.value) > int(effect.value):
+		if int(other.tier) > int(tier):
 			return false
 
-		if int(other_effect.value) == int(effect.value) and _fengliu_is_earlier_weapon(other):
+		if int(other.tier) == int(tier) and _fengliu_is_earlier_weapon(other):
 			return false
 
 	return true

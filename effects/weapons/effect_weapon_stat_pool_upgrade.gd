@@ -8,7 +8,8 @@ extends "res://mods-unpacked/FengLiu-FengAddMods/effects/global/mod_null_effect.
 #   生命比例 <= hp_threshold_pct 时由 weapon.gd 触发消耗：
 #   回复双倍消耗品治疗量、永久发放 stat_pool 对应品阶的升级项，并让武器破碎。
 # ------------------------------------------------------------
-#   value            品阶 0=I / 1=II / 2=III / 3=IV（超过 3 按 3 算）
+#   value            品阶 0=I / 1=II / 2=III / 3=IV；.tres 统一留 0，
+#                    武器注册/初始化时按武器 tier 写入（诅咒加成后再叠加，钳 0~3）
 #   hp_threshold_pct 触发阈值（生命百分比 0~100）
 #   stat_pool        属性池：属性 id 或 fengliu 升级池 id
 #   custom_key       填 fengliu_weapon_stat_pool_upgrade，weapon.gd 按此哈希匹配

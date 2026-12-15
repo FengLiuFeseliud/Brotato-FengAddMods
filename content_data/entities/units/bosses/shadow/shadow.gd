@@ -339,7 +339,19 @@ func _fengliu_get_alive_players() -> Array:
 	return result
 
 
+func _fengliu_get_shadow_scale() -> float:
+	if _fengliu_cfg == null:
+		return 1.0
+	return max(0.01, float(_fengliu_cfg.shadow_scale))
+
+
+func _fengliu_apply_shadow_scale() -> void :
+	var shadow_scale: float = _fengliu_get_shadow_scale()
+	scale = Vector2(shadow_scale, shadow_scale)
+
+
 func _fengliu_apply_as_shadow(source_player: Node, leader) -> void :
+	_fengliu_apply_shadow_scale()
 	_fengliu_shadow_mode_started = true
 	_fengliu_is_follower = leader != null
 	_fengliu_leader = leader
@@ -705,6 +717,9 @@ func _physics_process(delta: float) -> void :
 			_fengliu_mutation_summon_timer += _fengliu_cfg.jet_interval
 			_fengliu_summon_fighter_jets()
 	if _fengliu_mutation_phase >= 1:
+		# 异变 1 的激光跟随影子中心移动，但激光根节点在父节点下，避免继承影子的 3 倍缩放
+		if _fengliu_mutation_phase < 2 and is_instance_valid(_fengliu_mutation_laser_root):
+			_fengliu_mutation_laser_root.global_position = global_position
 		_fengliu_update_mutation_lasers(delta)
 	if is_instance_valid(_fengliu_proxy):
 		_fengliu_proxy.set("_current_movement", _current_movement)
@@ -849,6 +864,8 @@ func _fengliu_build_base_weapon_stats(from_stats):
 	if int(clean.min_range) != 0:
 		min_range = int(clean.min_range) + 25
 	clean.max_range = max(min_range, int(clean.max_range))
+	# 武器射程统一随实体缩放放大；武器节点在配置时反向缩放，避免近战挥击二次放大
+	clean.max_range = max(clean.min_range, int(round(float(clean.max_range) * _fengliu_get_shadow_scale())))
 	# 击退夹取，不套玩家击退
 	var min_knockback = - Utils.LARGE_NUMBER if clean.can_have_negative_knockback else 0
 	var max_knockback = Utils.LARGE_NUMBER if clean.can_have_positive_knockback else 0
@@ -949,12 +966,17 @@ func _fengliu_configure_weapon(weapon) -> void :
 
 	# -1：不写入 RunData 的武器伤害统计，避免影子污染玩家的武器数据面板
 	weapon.weapon_pos = -1
+	var shadow_scale: float = _fengliu_get_shadow_scale()
 
 	# 武器数值全部按基础档数据重建：不继承玩家武器升级档，也不叠加玩家属性加成
 	var base_stats = _fengliu_build_base_weapon_stats(weapon.stats)
 	if base_stats != null:
 		weapon.current_stats = base_stats
 		_fengliu_rebuild_weapon_derived_data(weapon, base_stats)
+
+	# 影子根节点的整体缩放也会作用于武器；武器节点反向缩放抵消它，
+	# 再把 Sprite 的缩放/位置补回来，保证外观大小不变，同时射程数值与索敌都只按世界距离计算一次
+	weapon.scale = Vector2(1.0 / shadow_scale, 1.0 / shadow_scale)
 
 	# 伤害只取 Boss 自身：血池 leader 当前伤害（随波成长）
 	var pool_stats = _fengliu_get_pool_stats()
@@ -970,6 +992,8 @@ func _fengliu_configure_weapon(weapon) -> void :
 		weapon_sprite = weapon.get("sprite")
 	if weapon_sprite is Sprite:
 		weapon_sprite.modulate = _fengliu_cfg.shadow_darken
+		weapon_sprite.scale *= shadow_scale
+		weapon_sprite.position *= shadow_scale
 
 	var hitbox = weapon.get_node("Sprite/Hitbox")
 	if hitbox != null:
@@ -991,6 +1015,7 @@ func _fengliu_configure_weapon(weapon) -> void :
 		range_node.monitorable = true
 		var shape_node = range_node.get_node_or_null("CollisionShape2D")
 		if shape_node != null and shape_node.shape is CircleShape2D:
+			# 武器节点已抵消影子根缩放，Range 的本地半径就是世界探测半径
 			shape_node.shape.radius = max(1.0, float(weapon.current_stats.max_range) + 200.0)
 
 
@@ -1136,10 +1161,14 @@ func _fengliu_create_mutation_lasers(phase: int) -> void :
 	_fengliu_mutation_laser_root = Node2D.new()
 	_fengliu_mutation_laser_root.name = "FengLiuShadowMutationLasers"
 	_fengliu_mutation_laser_root.z_index = 1
-	if phase >= 2 and get_parent() != null:
-		# 异变 2：激光中心固定在各自角落，不能挂在会移动的影子节点下
+	if get_parent() != null:
+		# 激光挂在影子的父节点下：既不会被影子死亡/移动直接带走，也不会继承影子的放大缩放；
+		# 异变 1 由 _physics_process 跟随影子，异变 2 固定在对应角落
 		get_parent().add_child(_fengliu_mutation_laser_root)
-		_fengliu_mutation_laser_root.global_position = _fengliu_get_mutation_corner()
+		if phase >= 2:
+			_fengliu_mutation_laser_root.global_position = _fengliu_get_mutation_corner()
+		else:
+			_fengliu_mutation_laser_root.global_position = global_position
 	else:
 		add_child(_fengliu_mutation_laser_root)
 	_fengliu_mutation_laser_angle = 0.0
@@ -1176,8 +1205,9 @@ func _fengliu_update_mutation_lasers(delta: float) -> void :
 # ── 冰冻：暂停/恢复影子武器（冻结本体由 Enemy 扩展原生处理） ──────────────
 
 func fengliu_apply_freeze(duration: float, source_player_index: int = -1) -> void :
+	var was_frozen: bool = _fengliu_is_frozen
 	.fengliu_apply_freeze(duration, source_player_index)
-	if _fengliu_is_frozen:
+	if _fengliu_is_frozen and not was_frozen:
 		_fengliu_pause_weapons()
 
 
@@ -1187,9 +1217,10 @@ func fengliu_clear_freeze() -> void :
 
 
 func _fengliu_pause_weapons() -> void :
-	_fengliu_freeze_paused_weapons.clear()
 	for weapon in _fengliu_current_weapons:
 		if weapon == null or not is_instance_valid(weapon):
+			continue
+		if _fengliu_freeze_paused_weapons.has(weapon):
 			continue
 		if weapon.is_physics_processing():
 			weapon.set_physics_process(false)
@@ -1198,7 +1229,7 @@ func _fengliu_pause_weapons() -> void :
 
 func _fengliu_resume_weapons() -> void :
 	for weapon in _fengliu_freeze_paused_weapons:
-		if weapon != null and is_instance_valid(weapon):
+		if weapon != null and is_instance_valid(weapon) and not weapon.is_physics_processing():
 			weapon.set_physics_process(true)
 	_fengliu_freeze_paused_weapons.clear()
 
