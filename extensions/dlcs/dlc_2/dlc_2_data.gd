@@ -59,6 +59,34 @@ func copy_effect_for_tumor(item_data: ItemParentData, player_index: int) -> Effe
 	return .copy_effect_for_tumor(item_data, player_index)
 
 
+# 覆盖：常规异变（mutant_item）走 _get_copy_candidates 收集复制候选；
+# 先取父级结果（兼容其它 mod），再剔除带 cannot_be_copied_by_mutation 标记道具的效果。
+func _get_copy_candidates(mutated_item: ItemParentData, player_index: int) -> Array:
+	var candidates: Array = ._get_copy_candidates(mutated_item, player_index)
+	if candidates.empty():
+		return candidates
+
+	var blocked: Dictionary = {}
+	if mutated_item != null and mutated_item.get("cannot_be_copied_by_mutation") == true:
+		for effect in mutated_item.effects:
+			blocked[effect] = true
+			
+	for item in RunData.get_player_items(player_index):
+		if item != null and item != mutated_item and item.get("cannot_be_copied_by_mutation") == true:
+			for effect in item.effects:
+				blocked[effect] = true
+
+	if blocked.empty():
+		return candidates
+
+	var filtered: Array = []
+	for effect in candidates:
+		if not blocked.has(effect):
+			filtered.append(effect)
+
+	return filtered
+
+
 # 本 mod 的 key-less 效果以 custom_key 作为唯一键：判定前临时借用 custom_key 的 hash，
 # 使其能走完原版判定链（脚本声明 / 文本 / 正负号 / 上限 / 黑名单），原版 key-less 效果不受影响
 func can_effect_be_copied_by_mutation(effect: Effect, player_index: int = - 1) -> bool:
