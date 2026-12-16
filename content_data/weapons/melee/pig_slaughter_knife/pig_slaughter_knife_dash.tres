@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=2 format=2]
+
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/weapons/actions/melee/dash_forward.gd" type="Script" id=1]
+
+[resource]
+script = ExtResource( 1 )
+trigger_count = 0
+trigger_interval = 0
+repeat = true
+action_id = "pig_slaughter_knife_dash"
+action_name = "EFFECT_DASH_FORWARD"
+block_normal_shoot = false
+count_as_normal_attack = true
+dash_distance = 50.0
+dash_duration = 0.1

@@ -1,9 +1,11 @@
-[gd_resource type="Resource" load_steps=2 format=2]
+[gd_resource type="Resource" load_steps=3 format=2]
 
 [ext_resource path="res://entities/units/unit/stats.gd" type="Script" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/enemies/rail_train/rail_train.png" type="Texture" id=2]
 
 [resource]
 script = ExtResource( 1 )
+icon = ExtResource( 2 )
 health = 1
 health_increase_each_wave = 250.0
 speed = 0

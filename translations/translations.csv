@@ -457,3 +457,5 @@ Shadows keep charging and moving while 5 faster rotating lasers stay fixed at ea
 继续冲刺，每 3 秒召唤 2 架战斗机，同时释放 3 道跟随影子移动的旋转激光。
 异变2：
 影子继续冲刺移动，同时以各自角落为固定中心释放 5 道更快的旋转激光。"
+EFFECT_DASH_FORWARD,"Dash {0} pixels toward the attack direction on each attack.","每次攻击时朝攻击方向冲刺{0}像素"
+WEAPON_PIG_SLAUGHTER_KNIFE,Pig Slaughter Knife,杀猪刀
