@@ -151,7 +151,7 @@ func respawn() -> void :
 
 # 恢复材质（贴图区域 / 偏移 / 可见性）与碰撞，并丢弃状态对象，避免同类新怪继承旧状态
 func _fengliu_reset_weaken_clip_state() -> void :
-	var state = get_meta("fengliu_weaken_clip_state", null)
+	var state = get_meta("fengliu_weaken_clip_state") if has_meta("fengliu_weaken_clip_state") else null
 	if state != null:
 		if bool(state.get("sprite_ready")):
 			var sprite_node = state.get("sprite")

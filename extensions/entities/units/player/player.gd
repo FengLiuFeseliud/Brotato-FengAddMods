@@ -382,7 +382,7 @@ func fengliu_claim_shared_bomb_key() -> bool:
         return false
 
     var frame := Engine.get_physics_frames()
-    if int(scene.get_meta("fengliu_bomb_claim_frame", -1)) == frame:
+    if scene.has_meta("fengliu_bomb_claim_frame") and int(scene.get_meta("fengliu_bomb_claim_frame")) == frame:
         return true
 
     scene.set_meta("fengliu_bomb_claim_frame", frame)
@@ -432,7 +432,7 @@ func fengliu_spawn_bomb_entity() -> void:
         RunData.handle_explode_effect(effect_fengliu_bomb_explosion, global_position, player_index)
         return
 
-    var bomb_scene = scene.get_meta("fengliu_bomb_entity_scene", null)
+    var bomb_scene = scene.get_meta("fengliu_bomb_entity_scene") if scene.has_meta("fengliu_bomb_entity_scene") else null
     if bomb_scene == null:
         bomb_scene = load("res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/bomb/bomb_entity.tscn")
         scene.set_meta("fengliu_bomb_entity_scene", bomb_scene)

@@ -1996,8 +1996,6 @@ func reset_background() -> void :
 		if own_background != null:
 			current_background = own_background
 
-	ModLoaderLog.info("Background reset: zone=%s current_zone=%d pool=%d picked=%s" % [zone_name, current_zone, pool_size, str(current_background.name) if current_background != null else "<null>"], "FengAddMods")
-
 
 # ============================================================
 # 通用区域事件：动态注册 / 区块预排期

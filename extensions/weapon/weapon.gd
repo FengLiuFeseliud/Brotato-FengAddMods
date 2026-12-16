@@ -215,7 +215,7 @@ func fengliu_weapon_hit_weaken_clip(thing_hit: Node, effect) -> void:
 
 # 取（或创建）该敌人在刀叉命中链路上的状态对象，只做一次 meta 查询
 func _fengliu_get_weaken_clip_state(thing_hit: Node) -> FengliuWeakenClipState:
-	var state = thing_hit.get_meta(META_WEAKEN_CLIP_STATE, null)
+	var state = thing_hit.get_meta(META_WEAKEN_CLIP_STATE) if thing_hit.has_meta(META_WEAKEN_CLIP_STATE) else null
 	if state is FengliuWeakenClipState:
 		return state
 

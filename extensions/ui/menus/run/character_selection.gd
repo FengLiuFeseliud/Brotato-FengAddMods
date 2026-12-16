@@ -13,7 +13,9 @@ var _fengliu_pw_session = null
 
 # 原版 _ready 负责区域/联机等初始化，先执行原逻辑再挂标题 token
 func _ready() -> void:
-	._ready()
+	if not _coop_button.is_connected("coop_initialized", self, "_on_coop_initialized"):
+		._ready()
+
 	_fengliu_pw_bind_title()
 
 
