@@ -18,7 +18,6 @@ var fengliu_keys_needing_operator = {
 	"fengliu_ignore_knockback_resistance": [0],
 	"effect_ignore_knockback_resistance_value": [0],
 	"effect_gain_stat_for_every_stat_full_shield": [0, 4],
-	"effect_gain_stat_for_every_living_tree": [0, 4],
 	"fengliu_wanted_item_tag_chance": [0],
 	"effect_hit_shield_drop_consumable_value": [0],
 	"fengliu_hit_shield_drop_consumable": [0],

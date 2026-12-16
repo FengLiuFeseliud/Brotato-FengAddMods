@@ -34,6 +34,11 @@ var _fengliu_below_hp_last_wave := -1
 var _fengliu_below_hp_fired_wave := -1
 
 
+# 运行时槽位键：所有后代共用下面血槽位，元数据扫描按此键登记初始值
+func fengliu_get_effect_slot_key() -> String:
+	return FENGLIU_BELOW_HP_SLOT_KEY
+
+
 # 槽位初始值：数组，供 ItemService 预建槽位
 func fengliu_get_effect_init_value():
 	return []

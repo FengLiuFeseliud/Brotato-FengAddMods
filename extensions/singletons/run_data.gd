@@ -378,6 +378,10 @@ func resume_from_state(state: Dictionary) -> void :
 
 	# 读档后按恢复出来的武器列表重判武器套装（不会重复叠加：状态随存档恢复）
 	for player_index in get_player_count():
+		# 旧存档可能缺少后来新增的效果键，这里按当前内容声明补齐（只补缺键，不覆盖已有值）
+		var player_data = players_data[player_index]
+		if player_data is PlayerRunData:
+			player_data.fengliu_apply_effect_init_values()
 		refresh_weapon_set_effects(player_index)
 
 

@@ -84,9 +84,12 @@ var fengliu_hp_upgrade_hash = Keys.generate_hash("fengliu_icon_hp_upgrade")
 var fengliu_upgrades_pools = {}
 
 
-# 效果元数据缓存
+# 效果元数据缓存（原型初始值在效果原型登记时计算一次；内容初始值/异变黑名单在内容注册时扫描一次）
 var _fengliu_effect_init_values: Dictionary = {}
 var _fengliu_effect_metadata_ready: bool = false
+var _fengliu_effect_content_metadata_built: bool = false
+var _fengliu_effect_content_sources: Array = []
+var _fengliu_effect_content_sources_ready: bool = false
 
 
 # 需要重新随机的效果列表
@@ -187,32 +190,74 @@ func _fengliu_try_register_effect_prototype(effect_path: String) -> int:
 		ModLoaderLog.warning("Failed to load effect script: %s" % effect_path, FENGLIU_MOD_ID)
 		return 0
 
-	if not _fengliu_is_registerable_effect(effect_script):
+	var effect_instance = effect_script.new()
+	if not _fengliu_is_registerable_effect(effect_script, effect_instance):
 		return 0
 
 	if effects.has(effect_script):
 		return 0
 
 	effects.push_back(effect_script)
+	_fengliu_cache_effect_prototype_init_value(effect_script, effect_instance)
 	return 1
 
 
-# 一趟遍历内容上的效果实例：按 custom_key（无则 key）登记初始值与异变复制黑名单
+# 效果原型登记时算出初始值并缓存：只实例化一次，后续收集元数据不再重复实例化
+func _fengliu_cache_effect_prototype_init_value(effect_script, prototype_instance = null) -> void:
+	if prototype_instance == null:
+		prototype_instance = effect_script.new()
+
+	if not prototype_instance.has_method("fengliu_get_effect_init_value"):
+		return
+
+	var prototype_key: int = Keys.generate_hash(effect_script.get_id())
+	if prototype_instance.has_method("fengliu_get_effect_slot_key"):
+		var slot_key: String = str(prototype_instance.fengliu_get_effect_slot_key())
+		if slot_key != "":
+			prototype_key = Keys.generate_hash(slot_key)
+
+	if prototype_key == Keys.empty_hash or _fengliu_effect_init_values.has(prototype_key):
+		return
+
+	_fengliu_effect_init_values[prototype_key] = prototype_instance.fengliu_get_effect_init_value()
+
+
+# 记录本 mod 内容来源，供效果元数据预扫描（只扫本 mod 的道具与角色）
+func _fengliu_set_effect_content_sources(sources: Array) -> void:
+	_fengliu_effect_content_sources = sources
+	_fengliu_effect_content_sources_ready = true
+
+
+# 收集效果元数据：内容注册时已预计算，这里只做缓存检查与兜底扫描
 func fengliu_collect_effect_metadata() -> void :
 	if _fengliu_effect_metadata_ready:
 		return
 
+	if not _fengliu_effect_content_sources_ready:
+		return
+
+	if _fengliu_effect_content_metadata_built:
+		_fengliu_effect_metadata_ready = true
+		return
+
+	_fengliu_scan_effect_content_metadata()
+
+
+# 扫描本 mod 内容效果实例：按 custom_key（无则 key）登记初始值与异变复制黑名单
+func _fengliu_scan_effect_content_metadata() -> void:
 	var mutation_dlc = get_dlc_data_by_id("primal_dread")
 
 	if mutation_dlc == null:
 		return
 
-	_fengliu_effect_metadata_ready = false
+	var blacklist: Array = mutation_dlc.mutation_copy_blacklist
+	var blacklist_set := {}
+	for existing_key in blacklist:
+		blacklist_set[existing_key] = true
 
-	var effect_sources: Array = get_items() + get_characters()
 	var mod_effect_count: int = 0
 
-	for source in effect_sources:
+	for source in _fengliu_effect_content_sources:
 		if source == null or source.effects == null:
 			continue
 
@@ -237,16 +282,21 @@ func fengliu_collect_effect_metadata() -> void :
 
 			# 声明可复制：清掉黑名单里可能残留的同名条目，与当前声明保持一致
 			if effect.fengliu_can_be_copied_by_mutation():
-				var blacklist_index: int = mutation_dlc.mutation_copy_blacklist.find(key)
-				if blacklist_index != -1:
-					mutation_dlc.mutation_copy_blacklist.remove(blacklist_index)
+				if blacklist_set.has(key):
+					blacklist_set.erase(key)
+					var blacklist_index: int = blacklist.find(key)
+					if blacklist_index != -1:
+						blacklist.remove(blacklist_index)
 					
 				continue
 
-			if not mutation_dlc.mutation_copy_blacklist.has(key):
-				mutation_dlc.mutation_copy_blacklist.push_back(key)
+			if not blacklist_set.has(key):
+				blacklist_set[key] = true
+				blacklist.push_back(key)
 
+	# 只有真正扫到内容效果才视为登记完成，避免内容未注册时提前锁定
 	if mod_effect_count > 0:
+		_fengliu_effect_content_metadata_built = true
 		_fengliu_effect_metadata_ready = true
 
 
@@ -274,9 +324,10 @@ func fengliu_get_effect_init_value(key: int):
 
 
 # 是否登记为原型：是效果类，且自带唯一 id（基类与仍继承 id 的脚本一律跳过）
-func _fengliu_is_registerable_effect(effect_script) -> bool:
-	# 实例化后确认是效果类（基类也会通过，靠 id 判定再剔除）
-	var effect_instance = effect_script.new()
+func _fengliu_is_registerable_effect(effect_script, effect_instance = null) -> bool:
+	# 复用调用方已创建的实例（基类也会通过，靠 id 判定再剔除）
+	if effect_instance == null:
+		effect_instance = effect_script.new()
 	if not (effect_instance is Effect):
 		return false
 
@@ -1649,6 +1700,10 @@ func _fengliu_register_all_content() -> void:
 
 	update_data.item_set = item_set
 	update_data_list.push_back(update_data)
+
+	# 内容注册完成后预计算效果元数据：后续收集直接命中缓存
+	_fengliu_set_effect_content_sources(content["items"] + content["characters"])
+	fengliu_collect_effect_metadata()
 
 	# 激活套组 → 重建聚合缓存 → 读档前登记效果槽位 → 读档 → 补解锁 → 重建池
 	ProgressData.refresh_active_update_data()
