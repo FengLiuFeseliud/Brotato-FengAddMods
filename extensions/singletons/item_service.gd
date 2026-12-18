@@ -819,7 +819,7 @@ func _fengliu_pick_rand_item_for_wave(wave: int, player_index: int, type: int, a
 	# 需要 wanted tag 时改走 mod 的池
 	if effects[fengliu_wanted_item_tag_chance_hash] > 0:
 		item = fengliu_get_rand_item_for_wave(wave, player_index, type, args)
-	elif effects.has(effect_fengliu_extra_wanted_item_tag) and effects[effect_fengliu_extra_wanted_item_tag].size() > 0:
+	elif load("res://mods-unpacked/FengLiu-FengAddMods/effects/effect_extra_wanted_item_tag.gd").fengliu_has_extra_wanted_item_tags(player_index):
 		item = fengliu_get_rand_item_for_wave(wave, player_index, type, args)
 
 	return item
@@ -1544,9 +1544,8 @@ func fengliu_get_rand_item_for_wave(wave: int, player_index: int, type: int, arg
 
         # 修改道具 tags 
 		wanted_item_tag_chance += RunData.get_player_effect(fengliu_wanted_item_tag_chance_hash, player_index) / 100.0
-		var wanted_tags: Array = player_character.wanted_tags.duplicate()
-		for extra_wanted_tag in RunData.get_player_effect(effect_fengliu_extra_wanted_item_tag, player_index):
-			wanted_tags.push_back(str(extra_wanted_tag))
+		# 汇总当前所需标签：吊牌 + 每波随机 + 角色自带
+		var wanted_tags: Array = load("res://mods-unpacked/FengLiu-FengAddMods/effects/effect_extra_wanted_item_tag.gd").fengliu_get_wanted_item_tags(player_index)
 
 		if Utils.get_chance_success(wanted_item_tag_chance) and wanted_tags.size() > 0:
 			for item in pool:

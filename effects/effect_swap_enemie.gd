@@ -103,11 +103,13 @@ func fengliu_roll_effect(player_index: int) -> void:
 			wave_enemy_y = 'res://entities/units/enemies/crash_zone/basic/looter/looter.tscn'
 			wave_enemy_y_id = 'looter'
 	else:
-		# 随机取替换成的敌人（保证两者不同）
-		wave_enemy_y = Utils.get_rand_element(paths)
-		while wave_enemy_y == wave_enemy_x and paths.size() > 1:
-			wave_enemy_y = Utils.get_rand_element(paths)
+		# 随机取替换成的敌人（排除被替换的敌人，直接一次抽取）
+		var candidates := []
+		for path in paths:
+			if path != wave_enemy_x:
+				candidates.push_back(path)
 
+		wave_enemy_y = Utils.get_rand_element(candidates)
 		wave_enemy_y_id = enemy_ids[wave_enemy_y]
 
 

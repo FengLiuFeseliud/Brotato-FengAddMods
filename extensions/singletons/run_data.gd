@@ -190,7 +190,6 @@ var effect_fengliu_swap_enemie = Keys.generate_hash("fengliu_swap_enemie")
 var effect_fengliu_get_fixed_upgrade = Keys.generate_hash("fengliu_get_fixed_upgrade")
 var effect_fengliu_can_rand_set_weapon = Keys.generate_hash("fengliu_can_rand_set_weapon")
 var effect_fengliu_extra_wanted_item_tag = Keys.generate_hash("fengliu_extra_wanted_item_tag")
-var effect_fengliu_random_extra_wanted_item_tag = Keys.generate_hash("fengliu_random_extra_wanted_item_tag")
 var effect_fengliu_reset_item_stat = Keys.generate_hash("fengliu_reset_item_stat")
 
 
@@ -1110,16 +1109,14 @@ func on_wave_start(timer: WaveTimer) -> void :
 	# 锁定格道具被诅咒后同步还原效果（原 base_shop._on_tree_exited 的职责）
 	fengliu_normalize_locked_shop_items()
 
-	for player_data in players_data:
+	for player_index in players_data.size():
+		var player_data = players_data[player_index]
 		# 注入精英
 		if player_data.effects.has(effect_fengliu_wave_elites_spawn) and player_data.effects[effect_fengliu_wave_elites_spawn].size() > 0:
 			fengliu_wave_elites_spawn(player_data)
-		
-		if player_data.effects[effect_fengliu_random_extra_wanted_item_tag] > 0 and player_data.effects.has(effect_fengliu_extra_wanted_item_tag):
-			var extra_tag_count = player_data.effects[effect_fengliu_random_extra_wanted_item_tag]
 
-			for _i in extra_tag_count:
-				player_data.effects[effect_fengliu_extra_wanted_item_tag].remove(player_data.effects[effect_fengliu_extra_wanted_item_tag].size() - 1)
+		# 清空上一波追加的随机所需标签
+		load("res://mods-unpacked/FengLiu-FengAddMods/effects/effect_random_extra_wanted_item_tag.gd").fengliu_clear_random_wanted_item_tags(player_index)
 
 	# 精英/敌众波次或重开波次时不更新强度统计
 	if is_elite_wave(EliteType.ELITE) or is_elite_wave(EliteType.HORDE) or _restart_wave:
@@ -1159,14 +1156,8 @@ func on_wave_end() -> void :
 		if player_data.effects[effect_fengliu_random_curse].size() > 0:
 			fengliu_auto_curse(player_data.effects[effect_fengliu_random_curse][0], player_index)
 
-		if player_data.effects[effect_fengliu_random_extra_wanted_item_tag] > 0:
-			if not player_data.effects.has(effect_fengliu_extra_wanted_item_tag):
-				player_data.effects[effect_fengliu_extra_wanted_item_tag] = []
-
-			var extra_tag_count = player_data.effects[effect_fengliu_random_extra_wanted_item_tag]
-
-			for _i in extra_tag_count:
-				player_data.effects[effect_fengliu_extra_wanted_item_tag].append(Utils.get_rand_element(ItemService.fengliu_all_item_tags))
+		# 重新抽取每波随机所需标签
+		load("res://mods-unpacked/FengLiu-FengAddMods/effects/effect_random_extra_wanted_item_tag.gd").fengliu_roll_random_wanted_item_tags(player_index)
 
 	_restart_wave = false
 

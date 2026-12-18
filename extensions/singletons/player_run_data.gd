@@ -89,10 +89,30 @@ func fengliu_apply_dlc_stat_toggle_change() -> void:
 		fengliu_fanatic_base_on = fanatic_enabled
 
 
+# 读档后把所需标签槽里被原版转成哈希的标签还原成字符串
+func fengliu_restore_wanted_tag_slots() -> void:
+	# 遍历吊牌标签槽与每波随机标签槽（槽位定义见所需标签效果）
+	var extra_tag_effect = load("res://mods-unpacked/FengLiu-FengAddMods/effects/effect_extra_wanted_item_tag.gd")
+	for slot_hash in extra_tag_effect.get_tag_slot_hashes():
+		if not effects.has(slot_hash) or not (effects[slot_hash] is Array):
+			continue
+
+		var restored := []
+		for tag in effects[slot_hash]:
+			if tag is String:
+				restored.push_back(tag)
+			elif Keys.hash_to_string.has(int(tag)):
+				restored.push_back(Keys.hash_to_string[int(tag)])
+
+		effects[slot_hash] = restored
+
+
 # 读档：存档里的 effects 已经包含当时的基础值，按读档时的开关状态对齐标记
 # 返回值不写 PlayerRunData：ModLoader 合并脚本时类类型解析不一致会误判签名不匹配
 func deserialize(data: Dictionary):
 	.deserialize(data)
+	# 还原所需标签槽位，避免读档后显示 hash
+	fengliu_restore_wanted_tag_slots()
 
 	fengliu_shield_base_on = fengliu_is_dlc_stat_enabled("fengliu_shield")
 	fengliu_fanatic_base_on = fengliu_is_dlc_stat_enabled("fengliu_fanatic")

@@ -46,25 +46,31 @@ func roll_fixed_upgrade() -> void:
 	if upgrade_pool.size() == 0:
 		return
 
-	var upgrade_id = Utils.get_rand_element(upgrade_pool)
-	# 已抽取过则重新抽取；池子已抽完则停止（避免无限递归）
-	if upgrade_id in all_fixed_upgrade_id_hashs:
-		if all_fixed_upgrade_id_hashs.size() >= upgrade_pool.size():
-			return
-		roll_fixed_upgrade()
+	# 从剩余候选中直接抽，避免递归重抽
+	var taken := {}
+	for upgrade_id_hash in all_fixed_upgrade_id_hashs:
+		taken[int(upgrade_id_hash)] = true
+
+	var candidates := []
+	for upgrade_id_hash in upgrade_pool:
+		if not taken.has(int(upgrade_id_hash)):
+			candidates.push_back(upgrade_id_hash)
+
+	if candidates.size() == 0:
 		return
 
-	all_fixed_upgrade_id_hashs.append(upgrade_id)
+	all_fixed_upgrade_id_hashs.append(int(Utils.get_rand_element(candidates)))
 
 
 # 抽取固定升级项
 func fengliu_roll_effect(player_index: int) -> void:
+	var upgrade_pool: Array = ItemService.fengliu_get_all_upgrade_id_hashs()
 	# 升级项池为空时放弃（避免抽到 null）
-	if ItemService.fengliu_get_all_upgrade_id_hashs().size() == 0:
+	if upgrade_pool.size() == 0:
 		return
 
-	all_fixed_upgrade_id_hashs.clear() 
-	
+	all_fixed_upgrade_id_hashs.clear()
+
 	# 有「必含最高属性」效果时先加入最高属性升级项
 	var effects = RunData.get_player_effect(effect_fengliu_get_highest_stat_fixed_upgrade_data, player_index)
 	if effects.size() > 0:
@@ -72,14 +78,24 @@ func fengliu_roll_effect(player_index: int) -> void:
 		if highest_upgrade != null:
 			all_fixed_upgrade_id_hashs.append(int(highest_upgrade))
 
-		# 再随机补抽 3 个
-		for _index in range(3):
-			roll_fixed_upgrade()
-		return
+	# 准备剩余候选，一次性抽取，避免递归重抽
+	var taken := {}
+	for upgrade_id_hash in all_fixed_upgrade_id_hashs:
+		taken[int(upgrade_id_hash)] = true
 
-	# 无该效果则直接随机抽 4 个
-	for _index in range(4):
-		roll_fixed_upgrade()
+	var candidates := []
+	for upgrade_id_hash in upgrade_pool:
+		if not taken.has(int(upgrade_id_hash)):
+			candidates.push_back(int(upgrade_id_hash))
+
+	var draw_count := 3 if effects.size() > 0 else 4
+	for _index in range(draw_count):
+		if candidates.size() == 0:
+			break
+
+		var picked = Utils.get_rand_element(candidates)
+		all_fixed_upgrade_id_hashs.append(int(picked))
+		candidates.erase(picked)
 
 
 func apply(player_index: int) -> void:
