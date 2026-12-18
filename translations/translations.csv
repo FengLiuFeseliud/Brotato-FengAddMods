@@ -459,3 +459,6 @@ Shadows keep charging and moving while 5 faster rotating lasers stay fixed at ea
 影子继续冲刺移动，同时以各自角落为固定中心释放 5 道更快的旋转激光。"
 EFFECT_DASH_FORWARD,"Dash {0} pixels toward the attack direction on each attack.","每次攻击时朝攻击方向冲刺{0}像素"
 WEAPON_PIG_SLAUGHTER_KNIFE,Pig Slaughter Knife,杀猪刀
+WEAPON_CRYSTAL_CRAB_TACHI,"Crystal Crab Tachi","晶蟹太刀"
+EFFECT_WEAPON_HIT_RING_SPREAD,"On hit, {0} chance to trigger an expanding crystal spike spread that deals weapon panel damage; +1 spread per {1} range",击中敌人后有{0}概率触发一次扩散晶刺对敌人造成武器面板伤害，每{1}范围加一次扩散
+EFFECT_CRYSTAL_CRAB_TACHI_MEMORIAL,[color=gray]纪念元气骑士2017[/color],[color=gray]纪念元气骑士2017[/color]

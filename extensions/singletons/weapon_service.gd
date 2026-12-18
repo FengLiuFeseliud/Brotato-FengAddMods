@@ -267,3 +267,283 @@ func spawn_projectile(
 
 	return projectile
 
+# 环形扩散材质对象池：按材质场景路径复用已到期材质，避免每次触发重复 instance/free
+var _fengliu_ring_spread_material_pools: Dictionary = {}
+
+
+# 生成一次环形扩散 AOE：材质场景必填，返回由内部类实现的控制器节点
+# stats 会复制一份快照，调用方之后修改原 stats 不影响本次 AOE
+func spawn_ring_spread(center: Vector2, stats: WeaponStats, player_index: int, from: Object, material_scene: PackedScene, ring_interval: float, material_lifetime: float, total_rings: int, gap_chance: float, start_radius: float, tracking_key_hash: int = Keys.empty_hash, parent: Node = null) -> Node2D:
+	return _fengliu_spawn_ring_spread(center, stats, player_index, from, material_scene, ring_interval, material_lifetime, total_rings, gap_chance, start_radius, tracking_key_hash, parent, true)
+
+
+# 内部热路径：stats 是刚 init_base_stats 出来、无人共用的快照，直接接管，不再 duplicate
+func fengliu_spawn_ring_spread_owned(center: Vector2, stats: WeaponStats, player_index: int, from: Object, material_scene: PackedScene, ring_interval: float, material_lifetime: float, total_rings: int, gap_chance: float, start_radius: float, tracking_key_hash: int = Keys.empty_hash, parent: Node = null) -> Node2D:
+	return _fengliu_spawn_ring_spread(center, stats, player_index, from, material_scene, ring_interval, material_lifetime, total_rings, gap_chance, start_radius, tracking_key_hash, parent, false)
+
+
+func _fengliu_spawn_ring_spread(center: Vector2, stats: WeaponStats, player_index: int, from: Object, material_scene: PackedScene, ring_interval: float, material_lifetime: float, total_rings: int, gap_chance: float, start_radius: float, tracking_key_hash: int, parent: Node, p_duplicate_stats: bool) -> Node2D:
+	if material_scene == null:
+		push_error("WeaponService.spawn_ring_spread: material_scene 必须配置")
+		return null
+
+	var holder: Node = parent
+	if not is_instance_valid(holder):
+		holder = Utils.get_scene_node()
+	if holder == null:
+		push_error("WeaponService.spawn_ring_spread: 找不到挂载父节点（Main）")
+		return null
+
+	var pool_key: String = material_scene.resource_path
+	if pool_key == "":
+		pool_key = "#" + str(material_scene.get_instance_id())
+	var material_pool = _fengliu_ring_spread_material_pools.get(pool_key)
+	if material_pool == null:
+		material_pool = []
+		_fengliu_ring_spread_material_pools[pool_key] = material_pool
+
+	var controller = FengliuRingSpreadController.new()
+	controller.init_ring(center, stats, player_index, from, material_scene, ring_interval, material_lifetime, total_rings, gap_chance, start_radius, tracking_key_hash, p_duplicate_stats, material_pool)
+	holder.add_child(controller)
+	controller.global_position = center
+	return controller
+
+
+# ============================================================
+# 环形扩散控制器（从原 ring_spread_controller.gd 迁入 WeaponService）
+#   - 中点固定为生成位置，不跟随玩家
+#   - 以材质场景贴图原始宽度为半径步长向外扩圈；每 ring_interval 秒一圈
+#   - 同圈相邻材质按未旋转的轴对齐矩形做不重叠槽位计算（可能额外留空）
+#   - 圆心左侧材质水平镜像显示，右侧保持原样
+#   - 每块材质寿命 material_lifetime 秒；内圈消失后仍继续向外生成
+#   - total_rings = 0 表示无限圈；有限圈时等最后一块材质消失后自毁
+# ============================================================
+class FengliuRingSpreadController extends Node2D:
+	const MATERIAL_FALLBACK_SIZE = Vector2(96.0, 128.0)
+	const MATERIAL_SIZE_META: String = "_fengliu_ring_spread_material_size"
+	const MATERIAL_POOL_LIMIT: int = 64
+
+	var _center: Vector2 = Vector2.ZERO
+	var _stats: WeaponStats = null
+	var _player_index: int = 0
+	var _from: Object = null
+	var _material_scene: PackedScene = null
+	var _ring_interval: float = 0.7
+	var _material_lifetime: float = 0.5
+	var _total_rings: int = 0
+	var _gap_chance: float = 0.5
+	var _tracking_key_hash: int = 0
+
+	var _material_size: Vector2 = Vector2(96.0, 128.0)
+	var _radius_step: float = 96.0
+	var _first_radius: float = 96.0
+
+	var _rings_spawned: int = 0
+	var _spawn_elapsed: float = 0.0
+	var _next_ring_time: float = 0.0
+	var _finished_spawning: bool = false
+	var _initialized: bool = false
+	var _hitbox_args: Hitbox.HitboxArgs = null
+	var _material_pool = null
+	var _expiry_groups: Array = []
+
+	# 初始化：中点、已叠加玩家属性的属性快照、玩家索引、攻击来源、材质场景、
+	# 每圈间隔、材质寿命、总圈数（0=无限）、空格概率、首圈半径（0=取材质宽）、伤害追踪 key
+	func init_ring(p_center: Vector2, p_stats: WeaponStats, p_player_index: int, p_from: Object, p_material_scene: PackedScene, p_ring_interval: float, p_material_lifetime: float, p_total_rings: int, p_gap_chance: float, p_start_radius: float, p_tracking_key_hash: int, p_duplicate_stats: bool = true, p_material_pool = null) -> void :
+		_initialized = true
+		_center = p_center
+		if p_stats != null:
+			if p_duplicate_stats:
+				_stats = p_stats.duplicate() as WeaponStats
+			else:
+				_stats = p_stats
+		else:
+			_stats = WeaponStats.new()
+		# 同一控制器内所有材质共享一份 HitboxArgs 与属性快照
+		_hitbox_args = Hitbox.HitboxArgs.new()
+		_hitbox_args.set_from_weapon_stats(_stats)
+		_material_pool = p_material_pool
+		_expiry_groups = []
+		_player_index = p_player_index
+		_from = p_from
+		_ring_interval = max(0.05, p_ring_interval)
+		_material_lifetime = max(0.01, p_material_lifetime)
+		_total_rings = max(0, p_total_rings)
+		_gap_chance = clamp(p_gap_chance, 0.0, 1.0)
+		_tracking_key_hash = p_tracking_key_hash
+
+		_material_scene = p_material_scene
+		_material_size = _resolve_material_size()
+		_radius_step = max(1.0, _material_size.x)
+		# 首圈半径：未指定时取材质宽；无论怎么配都保证矩形内边不越过圆心
+		var min_radius: float = max(_material_size.x * 0.5, _material_size.y * 0.5)
+		if p_start_radius <= 0.0:
+			_first_radius = _radius_step
+		else:
+			_first_radius = max(p_start_radius, min_radius)
+
+		_rings_spawned = 0
+		_spawn_elapsed = 0.0
+		_next_ring_time = 0.0
+		_finished_spawning = false
+
+	func _ready() -> void :
+		if not _initialized:
+			push_error("WeaponService.fengliu_ring_spread: 入树前需要先调用 init_ring(...)")
+			queue_free()
+			return
+		# 以传入位置为固定中点
+		global_position = _center
+		# 第 0 圈立即生成
+		_spawn_ring()
+		if _total_rings > 0 and _rings_spawned >= _total_rings:
+			_finished_spawning = true
+		else:
+			_next_ring_time = _ring_interval
+
+	func _process(delta: float) -> void :
+		if not _initialized:
+			return
+
+		_spawn_elapsed += delta
+		_release_expired_materials()
+
+		if not _finished_spawning:
+			while _spawn_elapsed >= _next_ring_time:
+				_spawn_ring()
+				_next_ring_time += _ring_interval
+				if _total_rings > 0 and _rings_spawned >= _total_rings:
+					_finished_spawning = true
+					break
+
+		# 所有材质到期移除后（子节点清空）再销毁控制器
+		if _finished_spawning and get_child_count() <= 0:
+			queue_free()
+
+	# 生成下一圈：按不重叠槽位随机留空后放置材质
+	func _spawn_ring() -> void :
+		if _material_scene == null:
+			return
+		if _total_rings > 0 and _rings_spawned >= _total_rings:
+			return
+
+		var radius: float = _first_radius + float(_rings_spawned) * _radius_step
+		var slots: int = _get_slot_count(radius)
+		var base_angle: float = rand_range(0.0, TAU)
+		var chosen_angles: Array = []
+		for slot_index in range(slots):
+			if _gap_chance > 0.0 and randf() < _gap_chance:
+				continue
+			chosen_angles.push_back(base_angle + TAU * float(slot_index) / float(slots))
+
+		# 全部被随机概率留空时也至少放一块，保证这一圈真的存在
+		if chosen_angles.empty():
+			var forced_slot: int = randi() % slots
+			chosen_angles.push_back(base_angle + TAU * float(forced_slot) / float(slots))
+
+		var ring_materials: Array = []
+		for angle in chosen_angles:
+			var material = _spawn_material(radius, angle)
+			if material != null and material.has_method("use_controller_lifetime"):
+				material.use_controller_lifetime()
+				ring_materials.push_back(material)
+		if not ring_materials.empty():
+			_expiry_groups.push_back([_spawn_elapsed + _material_lifetime, ring_materials])
+
+		_rings_spawned += 1
+
+	# 材质不旋转时按轴对齐矩形计算最大槽位数：
+	# 矩形宽 w、高 h，中心距圆心 r 时，只要相邻槽位中心距 >= 对角线 sqrt(w²+h²)，
+	# 轴对齐矩形就必不重叠；槽位数 = floor(TAU / (2 * asin(sqrt(w²+h²) / (2r))))。
+	func _get_slot_count(radius: float) -> int:
+		var half_diagonal: float = sqrt(_material_size.x * _material_size.x + _material_size.y * _material_size.y) * 0.5
+		if radius <= half_diagonal:
+			return 1
+		var angular_half_width: float = asin(half_diagonal / radius)
+		# 留一点浮点余量，避免刚好相切时被误算成不重叠
+		var slots: int = int(floor((TAU - 0.0001) / (2.0 * angular_half_width)))
+		if slots < 1:
+			return 1
+		return slots
+
+	func _spawn_material(radius: float, angle: float) -> Node2D:
+		var material: Node2D = null
+		if _material_pool != null:
+			while not _material_pool.empty():
+				var pooled = _material_pool.pop_back()
+				if is_instance_valid(pooled) and pooled is Node2D:
+					material = pooled
+					break
+		if material == null:
+			var instance = _material_scene.instance()
+			if instance == null:
+				return null
+			if not (instance is Node2D):
+				push_error("WeaponService.fengliu_ring_spread: material_scene 根节点必须是带 init_material 方法的 Node2D")
+				instance.free()
+				return null
+			material = instance as Node2D
+		if not material.has_method("init_material"):
+			push_error("WeaponService.fengliu_ring_spread: material_scene 根节点必须是带 init_material 方法的 Node2D")
+			material.free()
+			return null
+
+		var direction: Vector2 = Vector2(cos(angle), sin(angle))
+		material.position = direction * radius
+		material.rotation = 0.0
+		material.scale = Vector2.ONE
+		if direction.x < 0.0:
+			# 圆心左侧的材质水平镜像，右侧保持原样
+			material.scale.x = -1.0
+
+		if _hitbox_args != null and material.has_method("init_material_with_args"):
+			material.init_material_with_args(_center, _material_lifetime, direction, _stats, _from, _tracking_key_hash, _hitbox_args)
+		else:
+			material.init_material(_center, _material_lifetime, direction, _stats, _from, _tracking_key_hash)
+		add_child(material)
+		return material
+
+	# 读取材质场景的贴图原始尺寸：优先调用根节点 get_material_size()，否则读名为 Sprite 的子节点；
+	# 结果按 PackedScene 缓存，避免每次触发控制器都实例化探针
+	func _resolve_material_size() -> Vector2 :
+		if _material_scene == null:
+			return MATERIAL_FALLBACK_SIZE
+		if _material_scene.has_meta(MATERIAL_SIZE_META):
+			var cached = _material_scene.get_meta(MATERIAL_SIZE_META)
+			if cached is Vector2:
+				return cached
+		var probe = _material_scene.instance()
+		if probe == null:
+			return MATERIAL_FALLBACK_SIZE
+		var size: Vector2 = MATERIAL_FALLBACK_SIZE
+		if probe.has_method("get_material_size"):
+			size = probe.get_material_size()
+		else:
+			var sprite = probe.get_node_or_null("Sprite")
+			if sprite is Sprite and sprite.texture != null:
+				size = Vector2(float(sprite.texture.get_width()), float(sprite.texture.get_height()))
+		if size.x <= 0.0 or size.y <= 0.0:
+			size = MATERIAL_FALLBACK_SIZE
+		probe.free()
+		_material_scene.set_meta(MATERIAL_SIZE_META, size)
+		return size
+
+	# 到期材质的回收：归还对象池（重置后复用），池满或无 reset 方法的材质直接释放
+	func _release_expired_materials() -> void:
+		while not _expiry_groups.empty() and _spawn_elapsed >= float(_expiry_groups[0][0]):
+			var group = _expiry_groups.pop_front()
+			var materials: Array = group[1]
+			for material in materials:
+				_release_material(material)
+
+	func _release_material(material) -> void:
+		if not is_instance_valid(material):
+			return
+		if material.get_parent() == self:
+			remove_child(material)
+		if _material_pool != null and _material_pool.size() < MATERIAL_POOL_LIMIT and material.has_method("prepare_for_pool"):
+			material.prepare_for_pool()
+			_material_pool.push_back(material)
+		else:
+			material.queue_free()
+

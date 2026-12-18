@@ -12,6 +12,7 @@ var effect_fengliu_weapon_killed_shield = Keys.generate_hash("fengliu_weapon_kil
 var effect_fengliu_wpapon_killed_add_temp_stat = Keys.generate_hash("fengliu_wpapon_killed_add_temp_stat")
 var effect_fengliu_weapon_hit_slow = Keys.generate_hash("fengliu_weapon_hit_slow")
 var effect_fengliu_weapon_hit_weaken_clip = Keys.generate_hash("fengliu_weapon_hit_weaken_clip")
+var effect_fengliu_weapon_hit_ring_spread = Keys.generate_hash("fengliu_weapon_hit_ring_spread")
 var effect_fengliu_waepon_shop_empty_slot_add_damage = Keys.generate_hash("fengliu_waepon_shop_empty_slot_add_damage")
 var effect_fengliu_use_shield_shoot = Keys.generate_hash("fengliu_use_shield_shoot")
 var effect_fengliu_frozen_kill_projectile = Keys.generate_hash("fengliu_frozen_kill_projectile")
@@ -604,9 +605,48 @@ func on_weapon_hit_something(thing_hit: Node, damage_dealt: int, hitbox: Hitbox)
 			fengliu_weapon_hit_weaken_clip(thing_hit, effect)
 			continue
 
+		if effect.custom_key_hash == effect_fengliu_weapon_hit_ring_spread:
+			# 命中后按概率在攻击所属玩家当前位置触发环形扩散
+			fengliu_weapon_hit_ring_spread(effect)
+			continue
+
 		if effect.custom_key_hash == effect_fengliu_weapon_hit_slow:
 			fengliu_weapon_hit_slow(thing_hit, effect)
 			break
+
+
+# 命中时按概率在攻击所属玩家当前位置触发环形扩散
+func fengliu_weapon_hit_ring_spread(effect) -> void:
+	if not is_instance_valid(_parent):
+		return
+
+	# 概率（%）命中判定
+	if not Utils.get_chance_success(clamp(float(effect.value) / 100.0, 0.0, 1.0)):
+		return
+
+	if effect.get("material_scene") == null:
+		push_error("WeaponHitRingSpreadEffect: material_scene 必须配置，已不再使用默认材质场景")
+		return
+
+	# 命中瞬间确定总圈数，延迟生成时沿用同一结果
+	var total_rings: int = -1
+	if effect.has_method("_resolve_total_rings"):
+		total_rings = effect._resolve_total_rings(self)
+
+	# 命中回调发生在物理查询刷新期间，延迟到空闲帧生成材质碰撞体
+	call_deferred("_fengliu_spawn_ring_spread", effect, _parent.global_position, player_index, _parent, total_rings)
+
+
+# 空闲帧里生成本次环形扩散（ring 作为参数保活到延迟调用执行）；
+# 新效果直接生成，旧的对象参数保留 spawn 回退
+func _fengliu_spawn_ring_spread(ring, center: Vector2, p_player_index: int, source, p_total_rings: int = -1) -> void:
+	if ring == null:
+		return
+	if ring.has_method("fengliu_spawn_ring_spread_from_weapon"):
+		ring.fengliu_spawn_ring_spread_from_weapon(center, p_player_index, source, self, p_total_rings)
+		return
+	if ring.has_method("spawn"):
+		ring.spawn(center, p_player_index, source)
 
 
 # 扩展杀敌处理

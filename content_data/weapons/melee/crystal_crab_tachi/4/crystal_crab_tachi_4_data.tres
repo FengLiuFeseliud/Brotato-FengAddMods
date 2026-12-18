@@ -1,0 +1,37 @@
+[gd_resource type="Resource" load_steps=11 format=2]
+
+[ext_resource path="res://items/global/weapon_data.gd" type="Script" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/crystal_crab_tachi/crystal_crab_tachi_icon.png" type="Texture" id=2]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/crystal_crab_tachi/crystal_crab_tachi.tscn" type="PackedScene" id=3]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/crystal_crab_tachi/4/crystal_crab_tachi_4_stats.tres" type="Resource" id=4]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/crystal_crab_tachi/crystal_crab_tachi_effect_1.tres" type="Resource" id=5]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/sets/unique/unique_set_data.tres" type="Resource" id=6]
+[ext_resource path="res://items/sets/blade/blade_set_data.tres" type="Resource" id=7]
+[ext_resource path="res://items/sets/precise/precise_set_data.tres" type="Resource" id=8]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/crystal_crab_tachi/4/crystal_crab_tachi_4_kill_shield_effect.tres" type="Resource" id=9]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/crystal_crab_tachi/crystal_crab_tachi_memorial_note.tres" type="Resource" id=10]
+
+[resource]
+script = ExtResource( 1 )
+my_id = "weapon_crystal_crab_tachi_4"
+unlocked_by_default = false
+can_be_looted = true
+icon = ExtResource( 2 )
+name = "WEAPON_CRYSTAL_CRAB_TACHI"
+tier = 3
+value = 290
+effects = [ ExtResource( 5 ), ExtResource( 9 ), ExtResource( 10 ) ]
+tracking_text = "stats_gained"
+is_lockable = true
+unlock_codex_descr_after_get_it = 1
+is_cursed = false
+curse_factor = 0.0
+is_meca = false
+is_mutant = false
+weapon_id = "weapon_crystal_crab_tachi"
+type = 0
+sets = [ ExtResource( 6 ), ExtResource( 7 ), ExtResource( 8 ) ]
+scene = ExtResource( 3 )
+stats = ExtResource( 4 )
+required_dlc_stat = "fengliu_shield"
+

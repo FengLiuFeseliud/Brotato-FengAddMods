@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=3 format=2]
+
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/effects/weapons/effect_weapon_hit_ring_spread.gd" type="Script" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/crystal_crab_tachi/crystal_crab_tachi_ring_spread_material.tscn" type="PackedScene" id=2]
+
+[resource]
+script = ExtResource( 1 )
+key = ""
+text_key = "EFFECT_WEAPON_HIT_RING_SPREAD"
+value = 25
+custom_key = "fengliu_weapon_hit_ring_spread"
+storage_method = 0
+effect_sign = 3
+custom_args = [  ]
+range_per_ring = 80.0
+ring_interval = 0.3
+material_lifetime = 1.7
+material_scene = ExtResource( 2 )

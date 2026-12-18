@@ -101,7 +101,8 @@ var fengliu_keys_needing_percent = {
 	"effect_sandwich_stat_pool_upgrade_blue": [0],
 	"effect_sandwich_stat_pool_upgrade_purple": [0],
 	"effect_sandwich_stat_pool_upgrade_red": [0],
-	"effect_freeze_on_hit": [0]
+	"effect_freeze_on_hit": [0],
+	"effect_weapon_hit_ring_spread": [0]
 }
 
 
