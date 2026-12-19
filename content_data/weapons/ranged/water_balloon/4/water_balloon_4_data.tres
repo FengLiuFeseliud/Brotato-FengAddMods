@@ -1,7 +1,7 @@
 [gd_resource type="Resource" load_steps=9 format=2]
 
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/water_balloon/4/water_balloon_4_stats.tres" type="Resource" id=1]
-[ext_resource path="res://items/global/weapon_data.gd" type="Script" id=3]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/global/mod_weapon_data.gd" type="Script" id=3]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/water_balloon/water_balloon.tscn" type="PackedScene" id=4]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/water_balloon/water_balloon_icon.png" type="Texture" id=5]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/water_balloon/4/water_balloon_4_effect_0.tres" type="Resource" id=6]

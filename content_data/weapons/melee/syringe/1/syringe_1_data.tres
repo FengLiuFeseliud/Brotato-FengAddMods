@@ -1,6 +1,6 @@
 [gd_resource type="Resource" load_steps=11 format=2]
 
-[ext_resource path="res://items/global/weapon_data.gd" type="Script" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/global/mod_weapon_data.gd" type="Script" id=1]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/syringe/1/syringe_1_stats.tres" type="Resource" id=2]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/syringe/syringe.tscn" type="PackedScene" id=3]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/syringe/syringe_icon.png" type="Texture" id=4]

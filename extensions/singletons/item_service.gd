@@ -1356,17 +1356,108 @@ func fengliu_count_unique_weapon_copies(weapon, player_index: int) -> int:
 	return count
 
 
-# 把独武从普通品阶池剔除，只通过概率抽取出现
+# 取得物品配置的全部物品集需求：兼容单数 required_item_set 与复数 required_item_sets
+func fengliu_get_required_item_sets(item) -> Array:
+	var required_item_sets: Array = []
+	if item == null:
+		return required_item_sets
+
+	var required_item_set = item.get("required_item_set")
+	if required_item_set != null and str(required_item_set) != "":
+		required_item_sets.push_back(str(required_item_set))
+
+	var plural_required_item_sets = item.get("required_item_sets")
+	if plural_required_item_sets is Array:
+		for required_item_set_id in plural_required_item_sets:
+			if required_item_set_id == null:
+				continue
+			var required_item_set_string := str(required_item_set_id)
+			if required_item_set_string != "" and not required_item_sets.has(required_item_set_string):
+				required_item_sets.push_back(required_item_set_string)
+
+	return required_item_sets
+
+
+# 取得物品配置的全部 DLC 属性需求：兼容单数 required_dlc_stat 与复数 required_dlc_stats
+func fengliu_get_required_dlc_stats(item) -> Array:
+	var required_dlc_stats: Array = []
+	if item == null:
+		return required_dlc_stats
+
+	var required_dlc_stat = item.get("required_dlc_stat")
+	if required_dlc_stat != null and str(required_dlc_stat) != "":
+		required_dlc_stats.push_back(str(required_dlc_stat))
+
+	var plural_required_dlc_stats = item.get("required_dlc_stats")
+	if plural_required_dlc_stats is Array:
+		for required_dlc_stat_id in plural_required_dlc_stats:
+			if required_dlc_stat_id == null:
+				continue
+			var required_dlc_stat_string := str(required_dlc_stat_id)
+			if required_dlc_stat_string != "" and not required_dlc_stats.has(required_dlc_stat_string):
+				required_dlc_stats.push_back(required_dlc_stat_string)
+
+	return required_dlc_stats
+
+
+# 返回第一个未满足的物品集需求对应更新数据；全部满足返回 null
+func fengliu_get_disabled_required_update(item) -> UpdateData:
+	for required_item_set in fengliu_get_required_item_sets(item):
+		if ProgressData.has_item_set(required_item_set):
+			continue
+		for update_data in update_data_list:
+			if update_data != null and update_data.id == required_item_set:
+				return update_data
+	return null
+
+
+# 返回第一个未满足的 DLC 属性需求；全部满足返回空串
+func fengliu_get_disabled_required_dlc_stat(item) -> String:
+	for required_dlc_stat in fengliu_get_required_dlc_stats(item):
+		if not ProgressData.active_dlc_stats.has(required_dlc_stat):
+			return required_dlc_stat
+	return ""
+
+
+# 是否有未满足的物品集或 DLC 属性需求
+func fengliu_has_unmet_requirement(item) -> bool:
+	return fengliu_get_disabled_required_update(item) != null or fengliu_get_disabled_required_dlc_stat(item) != ""
+
+
+# 角色选择界面使用：支持 character 的 required_item_sets
+func get_disabled_required_update(character: CharacterData) -> UpdateData:
+	return fengliu_get_disabled_required_update(character)
+
+
+# 道具/武器/角色统一使用：支持 required_dlc_stats
+func get_disabled_required_dlc_stat(item: ItemParentData) -> String:
+	return fengliu_get_disabled_required_dlc_stat(item)
+
+
+# 把独武从普通品阶池剔除，并按物品集/DLC 属性需求过滤各池
 func init_unlocked_pool() -> void:
     .init_unlocked_pool()
 
     _fengliu_unique_weapons.clear()
     for tier_data in _tiers_data:
+        # 道具：移除需求未满足的
+        var item_pool: Array = tier_data[TierData.ITEMS]
+        for k in range(item_pool.size() - 1, -1, -1):
+            var item = item_pool[k]
+            if not fengliu_has_unmet_requirement(item):
+                continue
+            item_pool.remove(k)
+            tier_data[TierData.ALL_ITEMS].erase(item)
+
         var pool: Array = tier_data[TierData.WEAPONS]
 
         # 倒序删除，避免边遍历边改下标
         for i in range(pool.size() - 1, -1, -1):
             var weapon = pool[i]
+            if fengliu_has_unmet_requirement(weapon):
+                pool.remove(i)
+                tier_data[TierData.ALL_ITEMS].erase(weapon)
+                continue
             if not fengliu_is_unique_weapon(weapon):
                 continue
 
@@ -1374,11 +1465,11 @@ func init_unlocked_pool() -> void:
             pool.remove(i)
             tier_data[TierData.ALL_ITEMS].erase(weapon)
 
-        # 按属性开关过滤升级：基类只处理 required_item_set，这里补 required_dlc_stat
+        # 升级与道具统一按需求过滤：基类只处理单数 required_item_set，这里补齐复数需求
         var upgrade_pool: Array = tier_data[TierData.UPGRADES]
         for j in range(upgrade_pool.size() - 1, -1, -1):
             var upgrade = upgrade_pool[j]
-            if upgrade.required_dlc_stat != "" and not ProgressData.active_dlc_stats.has(upgrade.required_dlc_stat):
+            if fengliu_has_unmet_requirement(upgrade):
                 upgrade_pool.remove(j)
 
 

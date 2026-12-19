@@ -1,6 +1,45 @@
 extends "res://ui/menus/run/weapon_selection.gd"
 
 
+func _ready() -> void:
+	._ready()
+	_fengliu_set_item_set_bar_requirements()
+
+
+# 初始武器界面的道具套组/属性条：包含角色配置的所有复数需求
+func _fengliu_set_item_set_bar_requirements() -> void:
+	var required_by: = {}
+	var required_by_dlc_stat: = {}
+	for player_index in RunData.get_player_count():
+		var character = RunData.get_player_character(player_index)
+		if character == null:
+			continue
+
+		var character_name: String = tr(character.name)
+		for required_item_set in ItemService.fengliu_get_required_item_sets(character):
+			if not required_by.has(required_item_set):
+				required_by[required_item_set] = []
+			required_by[required_item_set].push_back(character_name)
+
+		for required_dlc_stat in ItemService.fengliu_get_required_dlc_stats(character):
+			if not required_by_dlc_stat.has(required_dlc_stat):
+				required_by_dlc_stat[required_dlc_stat] = []
+			required_by_dlc_stat[required_dlc_stat].push_back(character_name)
+
+	_item_set_bar.set_required_item_sets(required_by, required_by_dlc_stat)
+
+
+func _get_item_disabled_update(item: ItemParentData) -> UpdateData:
+	var required_update = ItemService.fengliu_get_disabled_required_update(item)
+	if required_update != null:
+		return required_update
+	return ._get_item_disabled_update(item)
+
+
+func _get_item_disabled_dlc_stat(item: ItemParentData) -> String:
+	return ItemService.get_disabled_required_dlc_stat(item)
+
+
 func _is_element_disabled(element: InventoryElement) -> bool:
 	if ._is_element_disabled(element):
 		return true

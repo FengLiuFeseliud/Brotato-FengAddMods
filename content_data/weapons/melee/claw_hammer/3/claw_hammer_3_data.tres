@@ -1,6 +1,6 @@
 [gd_resource type="Resource" load_steps=8 format=2]
 
-[ext_resource path="res://items/global/weapon_data.gd" type="Script" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/global/mod_weapon_data.gd" type="Script" id=1]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/claw_hammer/1/claw_hammer_1_stats.tres" type="Resource" id=3]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/claw_hammer/claw_hammer.tscn" type="PackedScene" id=4]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/melee/claw_hammer/3/claw_hammer_3_effect_0.tres" type="Resource" id=5]

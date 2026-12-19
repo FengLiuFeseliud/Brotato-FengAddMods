@@ -2,7 +2,7 @@
 
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/strong_sun/2/strong_sun_2_stats.tres" type="Resource" id=1]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/strong_sun/3/strong_sun_3_data.tres" type="Resource" id=2]
-[ext_resource path="res://items/global/weapon_data.gd" type="Script" id=3]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/global/mod_weapon_data.gd" type="Script" id=3]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/strong_sun/strong_sun.tscn" type="PackedScene" id=4]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/strong_sun/strong_sun_icon.png" type="Texture" id=5]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/strong_sun/2/strong_sun_2_effect_0.tres" type="Resource" id=6]

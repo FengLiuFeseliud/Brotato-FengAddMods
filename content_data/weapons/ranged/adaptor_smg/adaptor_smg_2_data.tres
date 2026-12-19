@@ -1,6 +1,6 @@
 [gd_resource type="Resource" load_steps=8 format=2]
 
-[ext_resource path="res://items/global/weapon_data.gd" type="Script" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/global/mod_weapon_data.gd" type="Script" id=1]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/adaptor_smg/adaptor_smg.tscn" type="PackedScene" id=2]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/adaptor_smg/adaptor_smg_icon.png" type="Texture" id=3]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/adaptor_smg/adaptor_smg_2_stats.tres" type="Resource" id=4]

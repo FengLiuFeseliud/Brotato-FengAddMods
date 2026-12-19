@@ -2,7 +2,7 @@
 
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/tech_water_gun/1/tech_water_gun_stats.tres" type="Resource" id=1]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/tech_water_gun/2/tech_water_gun_2_data.tres" type="Resource" id=2]
-[ext_resource path="res://items/global/weapon_data.gd" type="Script" id=3]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/global/mod_weapon_data.gd" type="Script" id=3]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/tech_water_gun/tech_water_gun.tscn" type="PackedScene" id=4]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/tech_water_gun/tech_water_gun_icon.png" type="Texture" id=5]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/weapons/ranged/tech_water_gun/tech_water_gun_effect_mutant.tres" type="Resource" id=7]

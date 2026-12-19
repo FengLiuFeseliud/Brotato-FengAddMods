@@ -1,6 +1,6 @@
 [gd_resource type="Resource" load_steps=22 format=2]
 
-[ext_resource path="res://items/characters/character_data.gd" type="Script" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/global/mod_character_data.gd" type="Script" id=1]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/despised/despised_icon.png" type="Texture" id=2]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/despised/appearance/despised_eyes_appearance.tres" type="Resource" id=3]
 [ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/despised/effects/despised_effect_0.tres" type="Resource" id=5]
