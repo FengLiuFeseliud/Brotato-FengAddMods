@@ -5,6 +5,8 @@ const FENGLIU_RAINBOW = preload("res://mods-unpacked/FengLiu-FengAddMods/ui/feng
 const FENGLIU_ZONE_EVENT_LINE_PREFIX := "FengliuZoneEventText"
 const FENGLIU_ACTION_LINE_PREFIX := "FengliuActionText"
 
+var effect_fengliu_hide_item_description = Keys.generate_hash("fengliu_hide_item_description")
+
 
 # 独特武器：名称/图标同渐变（图标本身不加边框）
 func set_item(item_data: ItemParentData, player_index: int, item_count: = 1) -> void:
@@ -122,4 +124,22 @@ func _fengliu_prepend_action_effects(item_data, player_index: int) -> void:
 		prepend_index += 1
 
 	effects.visible = true
+
+
+# 任一玩家持有隐藏道具与武器描述效果时返回 true
+func _fengliu_any_player_hide_item_description() -> bool:
+	for player_index in RunData.get_player_count():
+		if RunData.get_player_effect(effect_fengliu_hide_item_description, player_index).size() > 0:
+			return true
+	return false
+
+
+# 商店商品与背包详情：按需隐藏效果/属性描述区域（保留图标、名称、品质等）
+func fengliu_set_item_description_hidden(requested: bool) -> void:
+	var hide_info: bool = requested and _fengliu_any_player_hide_item_description()
+	if hide_info and item is CharacterData:
+		hide_info = false
+	_vbox_container.visible = show_details and expand_indefinitely and not hide_info
+	_scroll_container.visible = show_details and not expand_indefinitely and not hide_info
+	_set_scroll_input_enabled(_scroll_container.visible)
 

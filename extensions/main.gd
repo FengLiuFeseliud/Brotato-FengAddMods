@@ -773,11 +773,27 @@ func fengliu_auto_open_box(consumable: Node, player_index: int) -> void:
 	RunData.add_tracked_value(player_index, fengliu_crate_gobbler_hash, 1)
 		
 
+# 扩展：进化果/变异果等直接生成的消耗品也走水果拦截
+func spawn_consumable(consumable_data: ConsumableData, pos: Vector2, unit_pos: Vector2) -> void:
+	consumable_data = ItemService.fengliu_intercept_consumable(consumable_data)
+	.spawn_consumable(consumable_data, pos, unit_pos)
+
+
 # 扩展拾取消耗品
 func on_consumable_picked_up(consumable: Node, player_index: int) -> void :
 	if consumable.already_picked_up:
 		.on_consumable_picked_up(consumable, player_index)
 		return
+
+	# 被拦截的水果：改为发放抽到的道具
+	var intercepted_data = consumable.consumable_data
+	if intercepted_data != null and intercepted_data.has_meta(ItemService.FENGLIU_INTERCEPT_ITEM_META):
+		var intercepted_item = intercepted_data.get_meta(ItemService.FENGLIU_INTERCEPT_ITEM_META)
+		intercepted_data.remove_meta(ItemService.FENGLIU_INTERCEPT_ITEM_META)
+		_consumables.erase(consumable)
+		add_node_to_pool(consumable, _consumable_pool_id)
+		if intercepted_item != null and intercepted_item is ItemParentData:
+			RunData.add_item(intercepted_item, player_index)
 
 	var effects = RunData.get_player_effect(effect_fengliu_picke_consumable_drop_structure, player_index)
 	if effects.size() > 0:

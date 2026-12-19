@@ -462,3 +462,8 @@ WEAPON_PIG_SLAUGHTER_KNIFE,Pig Slaughter Knife,杀猪刀
 WEAPON_CRYSTAL_CRAB_TACHI,"Crystal Crab Tachi","晶蟹太刀"
 EFFECT_WEAPON_HIT_RING_SPREAD,"On hit, {0} chance to trigger an expanding crystal spike spread that deals weapon panel damage; +1 spread per {1} range",击中敌人后有{0}概率触发一次扩散晶刺对敌人造成武器面板伤害，每{1}范围加一次扩散
 EFFECT_CRYSTAL_CRAB_TACHI_MEMORIAL,[color=gray]纪念元气骑士2017[/color],[color=gray]纪念元气骑士2017[/color]
+EFFECT_DISGUISED_FRUIT,{0}概率将水果替换为随机道具,{0}概率将水果替换为随机道具
+EFFECT_HIDE_ITEM_DESCRIPTION,道具与武器不再显示效果与属性描述,道具与武器不再显示效果与属性描述
+EFFECT_NO_SHOP,商店里没有任何东西,商店里没有任何东西
+SCAVENGER,拾荒者,拾荒者
+EFFECT_HIT_DROP_BACKPACK_ITEM,受击时随机将背包中的一件道具掉落为道具消耗品,受击时将掉落背包中的道具

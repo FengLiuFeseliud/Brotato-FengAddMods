@@ -177,6 +177,9 @@ func set_shop_item(p_item_data: ItemParentData, p_wave_value: int = RunData.curr
     _fengliu_refresh_pay_display()
     fengliu_refresh_item_set_icon(item_data)
 
+    if _item_description != null and is_instance_valid(_item_description) and _item_description.has_method("fengliu_set_item_description_hidden"):
+        _item_description.fengliu_set_item_description_hidden(true)
+
 
 # 商店道具的物品套组图标
 func fengliu_refresh_item_set_icon(p_item_data: ItemParentData) -> void :

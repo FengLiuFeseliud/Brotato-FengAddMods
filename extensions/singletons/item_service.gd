@@ -5,6 +5,8 @@ const FENGLIU_MOD_ID = "FengAddMods"
 const FENGLIU_EFFECTS_DIR = "res://mods-unpacked/FengLiu-FengAddMods/effects/"
 const FENGLIU_STATS_DIR = "res://mods-unpacked/FengLiu-FengAddMods/content_data/stats/"
 const FENGLIU_MOD_DIR = "res://mods-unpacked/FengLiu-FengAddMods/"
+# 被拦截水果的 ConsumableData 上记录抽到的道具（meta key）
+const FENGLIU_INTERCEPT_ITEM_META := "fengliu_intercept_consumable_item"
 
 const FENGLIU_EXTRA_EFFECT_PROTOTYPES := [
 	"res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/creeper/creeper_exploding_effect.gd"
@@ -57,6 +59,7 @@ const FENGLIU_SPLIT_UPGRADE_LEVEL_MAX = 1000000
 
 
 var effect_fengliu_can_all_drop_box = Keys.generate_hash("fengliu_can_all_drop_box")
+var effect_fengliu_disguised_fruit = Keys.generate_hash("fengliu_disguised_fruit")
 var effect_fengliu_guaranteed_shop_items = Keys.generate_hash("fengliu_guaranteed_shop_items")
 var effect_fengliu_get_fixed_upgrade = Keys.generate_hash("fengliu_get_fixed_upgrade")
 var effect_fengliu_up_upgrade_data_tier = Keys.generate_hash("fengliu_up_upgrade_data_tier")
@@ -395,6 +398,93 @@ static func fengliu_get_dynamic_chance(init_chance: int, add_chance: int = 0, st
 		return 100.0 / 100
 		
 	return dynamic_chance / 100
+
+
+# 扩展：拦截水果类消耗品生成（改图标并记录抽到的道具）
+func get_consumable_for_tier(tier = Tier.COMMON) -> ConsumableData:
+	var consumable = .get_consumable_for_tier(tier)
+	return fengliu_intercept_consumable(consumable)
+
+
+# 只拦截水果：普通水果/毒水果/机甲水果/变异水果/异变果；箱子与机甲零件不拦截
+func fengliu_is_fruit_consumable(consumable_data: Resource) -> bool:
+	if consumable_data == null:
+		return false
+
+	var id_hash: int = consumable_data.my_id_hash
+	return (
+		id_hash == Keys.consumable_fruit_hash
+		or id_hash == Keys.consumable_poisoned_fruit_hash
+		or id_hash == Keys.consumable_meca_fruit_hash
+		or id_hash == Keys.consumable_mutant_fruit_hash
+		or id_hash == Keys.consumable_mutation_fruit_hash
+	)
+
+
+# 查找持有拦截效果的玩家（优先 preferred_player_index）
+func fengliu_get_intercept_consumable_player(preferred_player_index: int = -1) -> int:
+	if preferred_player_index >= 0 and preferred_player_index < RunData.get_player_count():
+		if RunData.get_player_effect(effect_fengliu_disguised_fruit, preferred_player_index).size() > 0:
+			return preferred_player_index
+
+	for player_index in RunData.get_player_count():
+		if RunData.get_player_effect(effect_fengliu_disguised_fruit, player_index).size() > 0:
+			return player_index
+
+	return -1
+
+
+# 玩家当前拦截概率（多件叠加，上限 100%）
+func fengliu_get_intercept_consumable_chance(player_index: int) -> int:
+	var total = 0
+	for entry in RunData.get_player_effect(effect_fengliu_disguised_fruit, player_index):
+		total += int(entry[1])
+
+	return int(min(total, 100))
+
+
+# 用 _get_rand_item_for_wave 抽取一个随机道具
+func fengliu_roll_intercept_consumable_item(player_index: int):
+	var owned_items: Array = RunData.get_player_items(player_index)
+
+	for locked_item in RunData.get_player_locked_shop_items(player_index):
+		if locked_item[0] is ItemData:
+			owned_items.push_back(locked_item[0])
+
+	var args = ItemService.GetRandItemForWaveArgs.new()
+	args.owned_and_shop_items = owned_items
+	return _get_rand_item_for_wave(RunData.current_wave, player_index, TierData.ITEMS, args)
+
+
+# 尝试拦截一个水果消耗品：成功时改图标并在 meta 里记录抽到的道具
+func fengliu_intercept_consumable(consumable_data, preferred_player_index: int = -1):
+	if consumable_data == null or not fengliu_is_fruit_consumable(consumable_data):
+		return consumable_data
+
+	if consumable_data.has_meta(FENGLIU_INTERCEPT_ITEM_META):
+		return consumable_data
+
+	var player_index: int = fengliu_get_intercept_consumable_player(preferred_player_index)
+	if player_index < 0:
+		return consumable_data
+
+	var chance: int = fengliu_get_intercept_consumable_chance(player_index)
+	if chance <= 0:
+		return consumable_data
+
+	if not Utils.get_chance_success(chance / 100.0):
+		return consumable_data
+
+	var item_data = fengliu_roll_intercept_consumable_item(player_index)
+	if item_data == null:
+		return consumable_data
+
+	var item_icon = item_data.get_icon()
+	if item_icon != null:
+		consumable_data.icon = item_icon
+
+	consumable_data.set_meta(FENGLIU_INTERCEPT_ITEM_META, item_data)
+	return consumable_data
 
 
 # 扩展掉落传说箱子

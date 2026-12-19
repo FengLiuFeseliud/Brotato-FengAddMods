@@ -44,6 +44,7 @@ var fengliu_shield_hash: int = Keys.generate_hash("stat_fengliu_shield")
 var fengliu_reduce_shield_damage_hash = Keys.generate_hash("fengliu_reduce_shield_damage")
 var fengliu_consumable_shield_regen_hash = Keys.generate_hash("fengliu_consumable_shield_regen")
 var fengliu_hit_shield_drop_consumable_hash = Keys.generate_hash("fengliu_hit_shield_drop_consumable")
+var fengliu_hit_drop_backpack_item_hash = Keys.generate_hash("fengliu_hit_drop_backpack_item")
 var fengliu_overheal_hash: int = Keys.generate_hash("fengliu_overheal")
 
 
@@ -639,7 +640,57 @@ func fengliu_hit_lost_item() -> void:
 func fengliu_on_hit_dmg() -> void:
     RunData.fengliu_rotate_shop_character(player_index)
     fengliu_hit_lost_item()
+    fengliu_hit_drop_backpack_item()
     fengliu_no_hit_material()
+
+
+# 受击时随机将背包里的一件道具掉落为道具消耗品（跳过角色）
+func fengliu_hit_drop_backpack_item() -> void:
+    var effects = RunData.get_player_effect(fengliu_hit_drop_backpack_item_hash, player_index)
+    if effects.size() == 0:
+        return
+
+    var candidates: Array = []
+    for player_item in RunData.get_player_items(player_index):
+        if player_item == null:
+            continue
+        if player_item is CharacterData or player_item.get_category() == Category.CHARACTER:
+            continue
+        candidates.push_back(player_item)
+
+    if candidates.empty():
+        return
+
+    var item_data = Utils.get_rand_element(candidates)
+    var main = get_tree().current_scene
+    if main == null or not main.has_method("on_consumable_picked_up"):
+        return
+
+    RunData.remove_item(item_data, player_index, false, false)
+
+    var consumable_data = ItemService.get_element(ItemService.consumables, Keys.consumable_fruit_hash).duplicate()
+    var item_icon = item_data.get_icon()
+    if item_icon != null:
+        consumable_data.icon = item_icon
+    consumable_data.set_meta(ItemService.FENGLIU_INTERCEPT_ITEM_META, item_data)
+
+    var consumable = main.get_node_from_pool(main._consumable_pool_id, main._consumables_container)
+    if consumable == null:
+        consumable = main.consumable_scene.instance()
+        main._consumables_container.call_deferred("add_child", consumable)
+        var _error = consumable.connect("picked_up", main, "on_consumable_picked_up")
+        yield(consumable, "ready")
+
+    consumable.already_picked_up = false
+    consumable.consumable_data = consumable_data
+    consumable.set_texture(consumable_data.icon)
+    # 散落到玩家基础拾取半径(150)之外，避免落点太近被角色挡住或立刻吸回
+    var drop_angle = rand_range(0, TAU)
+    var drop_distance = rand_range(180, 320)
+    var drop_pos = global_position + Vector2.RIGHT.rotated(drop_angle) * drop_distance
+    var push_back_destination = ZoneService.get_rand_pos_in_area(drop_pos, 0, 0)
+    consumable.drop(global_position, 0, push_back_destination)
+    main._consumables.push_back(consumable)
 
 
 # 破盾触发
