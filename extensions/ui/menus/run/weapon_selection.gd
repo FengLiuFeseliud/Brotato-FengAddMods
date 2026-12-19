@@ -1,9 +1,6 @@
 extends "res://ui/menus/run/weapon_selection.gd"
 
 
-# 初始武器选择：多选（extra_starting_weapon_choices）时限制独特武器的选择数量
-# 上限取 ItemService.fengliu_get_unique_weapon_max_copies（默认 1，天选者双持效果为 2）
-
 func _is_element_disabled(element: InventoryElement) -> bool:
 	if ._is_element_disabled(element):
 		return true

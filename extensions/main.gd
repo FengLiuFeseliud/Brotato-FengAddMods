@@ -399,22 +399,58 @@ func fengliu_add_weapon(player_index: int) -> WeaponData:
 	var effects = RunData.get_player_effects(player_index)
 	var weapons = RunData.get_player_weapons(player_index)
 
-	# 武器槽未满直接添加
+	# 武器槽未满：保持原版随机复制；随机到独特武器则只升级
 	if weapons.size() < effects[Keys.weapon_slot_hash]:
-		return RunData.add_weapon(weapons[randi() % weapons.size()], player_index)
+		var weapon = weapons[randi() % weapons.size()]
+		if not ItemService.fengliu_is_unique_weapon(weapon):
+			return RunData.add_weapon(weapon, player_index)
 
-	# 槽满则升级一把已有武器
-	var upgrades = null
+		return _fengliu_upgrade_unique_weapon(weapon, weapons, player_index)
+
+	# 槽满则升级一把已有武器；独特武器只升级（目标品阶已持有时合并后再升级）
 	for weapon in weapons:
-		upgrades = weapon.upgrades_into
-		if upgrades == null:
+		if weapon.upgrades_into == null:
 			continue
-		
-		RunData.remove_weapon(weapon, player_index)
-		break
 
+		if not ItemService.fengliu_is_unique_weapon(weapon):
+			RunData.remove_weapon(weapon, player_index)
+			return RunData.add_weapon(weapon.upgrades_into, player_index)
+
+		# 这把独特武器无法升级/合并时继续尝试下一把
+		var added = _fengliu_upgrade_unique_weapon(weapon, weapons, player_index)
+		if added != null:
+			return added
+
+	return null
+
+
+# 独特武器只升级、不复制：移除当前武器并加入升级形态；
+# 升级目标品阶已持有同家族独特武器时，先合并那把再沿升级链继续提升
+func _fengliu_upgrade_unique_weapon(weapon, weapons: Array, player_index: int) -> WeaponData:
+	var removed_weapons = [weapon]
+	var upgrades = weapon.upgrades_into
+
+	while upgrades != null and ItemService.fengliu_is_unique_weapon(upgrades):
+		var owned_target = null
+		for owned_weapon in weapons:
+			if owned_weapon == null or removed_weapons.has(owned_weapon):
+				continue
+			if owned_weapon.weapon_id == upgrades.weapon_id and owned_weapon.tier == upgrades.tier:
+				owned_target = owned_weapon
+				break
+
+		if owned_target == null:
+			break
+
+		removed_weapons.append(owned_target)
+		upgrades = upgrades.upgrades_into
+
+	# 没有下一阶可去（例如顶级独特武器且同品阶已持有）：不消耗任何武器
 	if upgrades == null:
 		return null
+
+	for removed_weapon in removed_weapons:
+		RunData.remove_weapon(removed_weapon, player_index)
 
 	return RunData.add_weapon(upgrades, player_index)
 

@@ -42,3 +42,4 @@ func get_args(_player_index: int) -> Array:
 		str(get_box_cost()), 
 		"[color=lime]%s[/color]" % str(random_get_stat)
 	]
+	
