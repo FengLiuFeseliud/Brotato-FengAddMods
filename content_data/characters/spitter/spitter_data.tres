@@ -41,3 +41,4 @@ banned_meca_stats = [  ]
 starting_weapons = [  ]
 starting_items = [  ]
 required_item_set = "fengliu"
+required_dlc_stat = "evolution"
