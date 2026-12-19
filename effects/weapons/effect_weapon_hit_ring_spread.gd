@@ -22,7 +22,7 @@ extends "res://mods-unpacked/FengLiu-FengAddMods/effects/global/mod_null_effect.
 #   range_per_ring      每多少点武器实战范围多扩散 1 圈；0 = 不按范围换算
 #   gap_chance          每个槽位随机留空概率
 #   start_radius        首圈半径；0 = 取材质宽
-#   tracking_key_hash   伤害追踪 key；默认空
+#   tracking_key_hash   伤害追踪 key；默认空（AOE 实际伤害另会计入来源武器的 dmg_dealt_last_wave）
 # ============================================================
 
 const RingSpreadEffectScript = preload("res://mods-unpacked/FengLiu-FengAddMods/effects/ring_spread/ring_spread_effect.gd")
@@ -136,7 +136,7 @@ func fengliu_spawn_ring_spread_from_weapon(center: Vector2, p_player_index: int,
 	# 触发瞬间快照并叠加玩家属性，之后玩家属性变化不影响本次 AOE
 	var final_stats: WeaponStats = WeaponService.init_base_stats(base_stats, p_player_index)
 	var final_total_rings: int = resolved_total_rings if resolved_total_rings >= 0 else _resolve_total_rings(weapon)
-	return WeaponService.fengliu_spawn_ring_spread_owned(center, final_stats, p_player_index, from, material_scene, ring_interval, material_lifetime, final_total_rings, gap_chance, start_radius, tracking_key_hash, parent)
+	return WeaponService.fengliu_spawn_ring_spread_owned(center, final_stats, p_player_index, from, material_scene, ring_interval, material_lifetime, final_total_rings, gap_chance, start_radius, tracking_key_hash, parent, weapon)
 
 
 # 与 exploding_effect.gd 对齐：把静态参数一并写入效果序列化结果；

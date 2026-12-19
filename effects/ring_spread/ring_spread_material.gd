@@ -8,6 +8,7 @@ extends Node2D
 #   - 每次进入判定范围都结算伤害
 #   - 命中时若攻击所属者有击退，把击退方向修正为从 AOE 中点向外
 #   - 生成后 lifetime 秒自动消失；由控制器管理寿命时可被对象池复用
+#   - 命中造成的实际伤害按来源武器口径计入武器伤害统计（dmg_dealt_last_wave）
 #   用法：由 WeaponService 的环形扩散逻辑实例化并调用 init_material
 # ============================================================
 
@@ -20,6 +21,7 @@ var _knockback_amount: float = 0.0
 var _age: float = 0.0
 var _initialized: bool = false
 var _controller_managed_lifetime: bool = false
+var _damage_tracking_weapon = null
 
 
 # 材质场景尺寸：返回 Sprite 贴图/区域的原始宽高（不乘缩放）
@@ -90,6 +92,11 @@ func use_controller_lifetime() -> void :
 	set_process(false)
 
 
+# 绑定伤害归属的武器；之后命中时把实际伤害计入该武器统计
+func set_damage_tracking_weapon(p_weapon: Object) -> void :
+	_damage_tracking_weapon = p_weapon
+
+
 # 归还对象池前清理引用与变换，便于下次直接复用
 func prepare_for_pool() -> void :
 	_controller_managed_lifetime = false
@@ -98,6 +105,7 @@ func prepare_for_pool() -> void :
 	_center = Vector2.ZERO
 	_radial_direction = Vector2.RIGHT
 	_knockback_amount = 0.0
+	_damage_tracking_weapon = null
 	if _hitbox != null:
 		_hitbox.from = null
 		_hitbox.damage_tracking_key_hash = Keys.empty_hash
@@ -136,8 +144,11 @@ func _process(delta: float) -> void :
 		queue_free()
 
 
-# Hitbox 命中回调：伤害/暴击/击退仍走原版链路，这里只修正击退方向为径向
-func _on_Hitbox_hit_something(thing_hit: Node, _damage_dealt: int) -> void :
+# Hitbox 命中回调：伤害/暴击/击退仍走原版链路；这里把实际伤害计入来源武器统计，并修正击退方向为径向
+func _on_Hitbox_hit_something(thing_hit: Node, damage_dealt: int) -> void :
+	if damage_dealt > 0 and is_instance_valid(_damage_tracking_weapon) and _damage_tracking_weapon.has_method("fengliu_track_damage_dealt"):
+		_damage_tracking_weapon.fengliu_track_damage_dealt(damage_dealt)
+
 	if _knockback_amount <= 0.0 or not is_instance_valid(thing_hit):
 		return
 

@@ -278,11 +278,12 @@ func spawn_ring_spread(center: Vector2, stats: WeaponStats, player_index: int, f
 
 
 # 内部热路径：stats 是刚 init_base_stats 出来、无人共用的快照，直接接管，不再 duplicate
-func fengliu_spawn_ring_spread_owned(center: Vector2, stats: WeaponStats, player_index: int, from: Object, material_scene: PackedScene, ring_interval: float, material_lifetime: float, total_rings: int, gap_chance: float, start_radius: float, tracking_key_hash: int = Keys.empty_hash, parent: Node = null) -> Node2D:
-	return _fengliu_spawn_ring_spread(center, stats, player_index, from, material_scene, ring_interval, material_lifetime, total_rings, gap_chance, start_radius, tracking_key_hash, parent, false)
+# p_damage_tracking_weapon：可选来源武器，材质命中时把实际伤害计入该武器统计
+func fengliu_spawn_ring_spread_owned(center: Vector2, stats: WeaponStats, player_index: int, from: Object, material_scene: PackedScene, ring_interval: float, material_lifetime: float, total_rings: int, gap_chance: float, start_radius: float, tracking_key_hash: int = Keys.empty_hash, parent: Node = null, p_damage_tracking_weapon: Object = null) -> Node2D:
+	return _fengliu_spawn_ring_spread(center, stats, player_index, from, material_scene, ring_interval, material_lifetime, total_rings, gap_chance, start_radius, tracking_key_hash, parent, false, p_damage_tracking_weapon)
 
 
-func _fengliu_spawn_ring_spread(center: Vector2, stats: WeaponStats, player_index: int, from: Object, material_scene: PackedScene, ring_interval: float, material_lifetime: float, total_rings: int, gap_chance: float, start_radius: float, tracking_key_hash: int, parent: Node, p_duplicate_stats: bool) -> Node2D:
+func _fengliu_spawn_ring_spread(center: Vector2, stats: WeaponStats, player_index: int, from: Object, material_scene: PackedScene, ring_interval: float, material_lifetime: float, total_rings: int, gap_chance: float, start_radius: float, tracking_key_hash: int, parent: Node, p_duplicate_stats: bool, p_damage_tracking_weapon: Object = null) -> Node2D:
 	if material_scene == null:
 		push_error("WeaponService.spawn_ring_spread: material_scene 必须配置")
 		return null
@@ -304,6 +305,7 @@ func _fengliu_spawn_ring_spread(center: Vector2, stats: WeaponStats, player_inde
 
 	var controller = FengliuRingSpreadController.new()
 	controller.init_ring(center, stats, player_index, from, material_scene, ring_interval, material_lifetime, total_rings, gap_chance, start_radius, tracking_key_hash, p_duplicate_stats, material_pool)
+	controller.set_damage_tracking_weapon(p_damage_tracking_weapon)
 	holder.add_child(controller)
 	controller.global_position = center
 	return controller
@@ -333,6 +335,7 @@ class FengliuRingSpreadController extends Node2D:
 	var _total_rings: int = 0
 	var _gap_chance: float = 0.5
 	var _tracking_key_hash: int = 0
+	var _damage_tracking_weapon = null
 
 	var _material_size: Vector2 = Vector2(96.0, 128.0)
 	var _radius_step: float = 96.0
@@ -386,6 +389,10 @@ class FengliuRingSpreadController extends Node2D:
 		_spawn_elapsed = 0.0
 		_next_ring_time = 0.0
 		_finished_spawning = false
+
+	# 记录需要计入伤害统计的来源武器（材质命中回调时使用）
+	func set_damage_tracking_weapon(p_weapon: Object) -> void :
+		_damage_tracking_weapon = p_weapon
 
 	func _ready() -> void :
 		if not _initialized:
@@ -500,6 +507,8 @@ class FengliuRingSpreadController extends Node2D:
 			material.init_material_with_args(_center, _material_lifetime, direction, _stats, _from, _tracking_key_hash, _hitbox_args)
 		else:
 			material.init_material(_center, _material_lifetime, direction, _stats, _from, _tracking_key_hash)
+		if _damage_tracking_weapon != null and material.has_method("set_damage_tracking_weapon"):
+			material.set_damage_tracking_weapon(_damage_tracking_weapon)
 		add_child(material)
 		return material
 

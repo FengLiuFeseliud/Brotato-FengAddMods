@@ -649,6 +649,16 @@ func _fengliu_spawn_ring_spread(ring, center: Vector2, p_player_index: int, sour
 		ring.spawn(center, p_player_index, source)
 
 
+func fengliu_track_damage_dealt(damage_dealt: int) -> void:
+	if damage_dealt <= 0 or not is_instance_valid(_parent):
+		return
+	if damage_tracking_key_hash == Keys.empty_hash:
+		if weapon_pos >= 0:
+			RunData.add_weapon_dmg_dealt(weapon_pos, damage_dealt, _parent.player_index)
+	else:
+		RunData.add_tracked_value(_parent.player_index, damage_tracking_key_hash, damage_dealt)
+
+
 # 扩展杀敌处理
 func on_killed_something(_thing_killed: Node, hitbox: Hitbox) -> void :
 	.on_killed_something(_thing_killed, hitbox)
