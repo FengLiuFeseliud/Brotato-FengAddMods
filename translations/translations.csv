@@ -467,3 +467,9 @@ EFFECT_HIDE_ITEM_DESCRIPTION,道具与武器不再显示效果与属性描述,�
 EFFECT_NO_SHOP,商店里没有任何东西,商店里没有任何东西
 SCAVENGER,拾荒者,拾荒者
 EFFECT_HIT_DROP_BACKPACK_ITEM,受击时随机将背包中的一件道具掉落为道具消耗品,受击时将掉落背包中的道具
+DAOYOU,道友,道友
+ITEM_SET_SUBSCRIBE_REQUIRED_FOR_CHARACTER,订阅{0}来选择这个角色,订阅{0}来选择这个角色
+ITEM_SET_SUBSCRIBE_REQUIRED_FOR_WEAPON,订阅{0}来选择这件武器,订阅{0}来选择这件武器
+ITEM_SET_NEED_NAME_DBEAR_CAPYBARA,Dbear Capybara,卡皮巴拉和他的小伙伴们
+EFFECT_POUCH_SLOT_EXCHANGE,Your cultivation stones can be used to expand storage space,你的灵石可用于增加储物空间
+EFFECT_REALM_BREAKTHROUGH_STAT_GAIN,Gain {0} {1} when your highest realm increases,突破最高境界时{0}{1}

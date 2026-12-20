@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=2 format=2]
+
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/effects/effect_stats_shop.gd" type="Script" id=1]
+
+[resource]
+script = ExtResource( 1 )
+key = "capybara_cultivation_currency"
+text_key = "EFFECT_STAT_STOP"
+value = 30
+custom_key = "fengliu_stats_stop"
+storage_method = 2
+effect_sign = 3
+custom_args = [  ]
+alternative_coins = false

@@ -1,0 +1,41 @@
+[gd_resource type="Resource" load_steps=12 format=2]
+
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/global/mod_character_data.gd" type="Script" id=1]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/daoyou/daoyou_icon.png" type="Texture" id=2]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/daoyou/appearance/daoyou_eyes_appearance.tres" type="Resource" id=3]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/daoyou/effects/daoyou_effect_0.tres" type="Resource" id=4]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/daoyou/effects/daoyou_effect_1.tres" type="Resource" id=5]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/daoyou/effects/daoyou_effect_2.tres" type="Resource" id=6]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/daoyou/effects/daoyou_effect_3.tres" type="Resource" id=7]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/daoyou/effects/daoyou_effect_4.tres" type="Resource" id=8]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/daoyou/effects/daoyou_effect_5.tres" type="Resource" id=9]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/daoyou/effects/daoyou_effect_6.tres" type="Resource" id=10]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/daoyou/effects/daoyou_effect_7.tres" type="Resource" id=11]
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/content_data/characters/daoyou/effects/daoyou_effect_8.tres" type="Resource" id=12]
+
+[resource]
+script = ExtResource( 1 )
+my_id = "daoyou"
+unlocked_by_default = true
+can_be_looted = false
+icon = ExtResource( 2 )
+name = "DAOYOU"
+tier = 0
+value = 1
+effects = [ ExtResource( 4 ), ExtResource( 8 ), ExtResource( 9 ), ExtResource( 5 ), ExtResource( 7 ),  ExtResource( 6 ), ExtResource( 10 ), ExtResource( 11 ), ExtResource( 12 ) ]
+tracking_text = ""
+is_lockable = false
+unlock_codex_descr_after_get_it = 1
+is_cursed = false
+curse_factor = 0.0
+max_nb = -1
+item_appearances = [ ExtResource( 3 ) ]
+tags = [  ]
+wanted_tags = [ "xp_gain", "more_enemies" ]
+banned_item_groups = [  ]
+banned_items = [  ]
+banned_upgrades = [  ]
+starting_weapons = [  ]
+starting_items = [  ]
+required_item_sets = ["fengliu", "dbear_capybara"]
+required_dlc_stat = "capybara_cultivation"

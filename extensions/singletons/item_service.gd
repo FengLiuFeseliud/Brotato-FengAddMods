@@ -1411,6 +1411,35 @@ func fengliu_get_disabled_required_update(item) -> UpdateData:
 	return null
 
 
+# 返回第一个“未激活且找不到对应 UpdateData”的物品集需求 id；没有则返回空串
+func fengliu_get_missing_required_item_set(item) -> String:
+	for required_item_set in fengliu_get_required_item_sets(item):
+		if ProgressData.has_item_set(required_item_set):
+			continue
+
+		var has_update_data := false
+		for update_data in update_data_list:
+			if update_data != null and update_data.id == required_item_set:
+				has_update_data = true
+				break
+
+		if not has_update_data:
+			return required_item_set
+	return ""
+
+
+# 缺失套组时的锁定面板文本；角色/武器分别使用对应文案
+func fengliu_get_missing_required_item_set_text(item, required_item_set: String) -> String:
+	var text_key := ""
+	if item is CharacterData:
+		text_key = "ITEM_SET_SUBSCRIBE_REQUIRED_FOR_CHARACTER"
+	elif item is WeaponData:
+		text_key = "ITEM_SET_SUBSCRIBE_REQUIRED_FOR_WEAPON"
+	else:
+		return ""
+	return Text.text(text_key, [tr(("item_set_need_name_" + required_item_set).to_upper())])
+
+
 # 返回第一个未满足的 DLC 属性需求；全部满足返回空串
 func fengliu_get_disabled_required_dlc_stat(item) -> String:
 	for required_dlc_stat in fengliu_get_required_dlc_stats(item):
@@ -1419,9 +1448,9 @@ func fengliu_get_disabled_required_dlc_stat(item) -> String:
 	return ""
 
 
-# 是否有未满足的物品集或 DLC 属性需求
+# 是否有未满足的物品集（含套组数据缺失）或 DLC 属性需求
 func fengliu_has_unmet_requirement(item) -> bool:
-	return fengliu_get_disabled_required_update(item) != null or fengliu_get_disabled_required_dlc_stat(item) != ""
+	return fengliu_get_disabled_required_update(item) != null or fengliu_get_missing_required_item_set(item) != "" or fengliu_get_disabled_required_dlc_stat(item) != ""
 
 
 # 角色选择界面使用：支持 character 的 required_item_sets

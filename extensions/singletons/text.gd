@@ -28,6 +28,7 @@ var fengliu_keys_needing_operator = {
 	"effect_chance_apply_item_not_add_all_debuff_from_box": [0],
 	"effect_boss_died_respawn": [1],
 	"effect_box_stat": [0],
+	"effect_realm_breakthrough_stat_gain": [0],
 	"effect_burning_kill_extra_material": [0],
 	"effect_can_all_drop_box": [0],
 	"effect_can_swap_looter_enemies": [0],

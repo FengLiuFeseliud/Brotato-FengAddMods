@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=2]
+
+[ext_resource path="res://mods-unpacked/FengLiu-FengAddMods/effects/mod/Dbear-Capybara/effect_realm_breakthrough_stat_gain.gd" type="Script" id=1]
+
+[resource]
+script = ExtResource( 1 )
+key = "number_of_enemies"
+text_key = "EFFECT_REALM_BREAKTHROUGH_STAT_GAIN"
+value = 20
+custom_key = "fengliu_realm_breakthrough_stat_gain"
+storage_method = 0
+effect_sign = 3
+custom_args = [  ]

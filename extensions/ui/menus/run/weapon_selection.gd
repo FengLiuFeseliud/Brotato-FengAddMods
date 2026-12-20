@@ -48,50 +48,50 @@ func _is_element_disabled(element: InventoryElement) -> bool:
 		return false
 	if element.item.is_locked:
 		return false
+	if ItemService.fengliu_get_missing_required_item_set(element.item) != "":
+		return true
 
 	return _fengliu_is_unique_selection_capped(element.item, element.player_index)
 
 
+# 随机分支先排除缺失套组与达到上限的独武，再交给父类，保留其他 mod 对 _on_element_pressed 的扩展链
 func _on_element_pressed(element: InventoryElement, inventory_player_index: int) -> void:
-	if _has_player_selected[inventory_player_index]:
-		return
+	var picked_count_before: int = _fengliu_get_picked_weapon_count(inventory_player_index)
 
-	var picked = null
-
-	if element.is_random:
-		var available_elements: = []
-		for candidate in displayed_elements[inventory_player_index]:
+	if not element.is_random:
+		if element.item != null and _fengliu_is_unique_selection_capped(element.item, inventory_player_index):
+			return
+		._on_element_pressed(element, inventory_player_index)
+	else:
+		var original_elements = displayed_elements[inventory_player_index]
+		var filtered_elements: = []
+		var has_available_element := false
+		for candidate in original_elements:
+			if ItemService.fengliu_get_missing_required_item_set(candidate) != "":
+				continue
+			if _fengliu_is_unique_selection_capped(candidate, inventory_player_index):
+				continue
+			filtered_elements.push_back(candidate)
 			if candidate.is_locked:
 				continue
 			if _get_item_disabled_update(candidate) != null:
 				continue
 			if _get_item_disabled_dlc_stat(candidate) != "":
 				continue
-			if _fengliu_is_unique_selection_capped(candidate, inventory_player_index):
-				continue
-			available_elements.push_back(candidate)
-		if available_elements.empty():
+			has_available_element = true
+
+		if not has_available_element:
 			return
-		picked = Utils.get_rand_element(available_elements)
-	else:
-		if element.is_special:
-			return
-		if _fengliu_is_unique_selection_capped(element.item, inventory_player_index):
-			return
-		picked = element.item
 
-	_player_weapons[inventory_player_index].push_back(picked)
-	_picked_elements[inventory_player_index].push_back(element)
+		if filtered_elements.size() == original_elements.size():
+			._on_element_pressed(element, inventory_player_index)
+		else:
+			displayed_elements[inventory_player_index] = filtered_elements
+			._on_element_pressed(element, inventory_player_index)
+			displayed_elements[inventory_player_index] = original_elements
 
-	var required_pick_count: int = _get_required_pick_count(inventory_player_index)
-
-	if required_pick_count > 1:
-		_update_pick_count_label(element, inventory_player_index)
-
-	_fengliu_refresh_unique_selection(inventory_player_index)
-
-	if _player_weapons[inventory_player_index].size() >= required_pick_count:
-		_set_selected_element(inventory_player_index)
+	if _fengliu_get_picked_weapon_count(inventory_player_index) > picked_count_before:
+		_fengliu_refresh_unique_selection(inventory_player_index)
 
 
 func _remove_last_pick(player_index: int) -> bool:
@@ -123,6 +123,16 @@ func _update_locked_panel(element: InventoryElement, player_index: int) -> void:
 	if player_index < 0 or player_index >= locked_panels.size():
 		return
 
+	if element != null and not element.is_random and element.item != null and not element.item.is_locked:
+		var missing_required_item_set: String = ItemService.fengliu_get_missing_required_item_set(element.item)
+		if missing_required_item_set != "" and _get_element_disabled_update(element) == null:
+			var missing_locked_panel = locked_panels[player_index]
+			missing_locked_panel.visible = element.is_special
+			if missing_locked_panel.visible:
+				missing_locked_panel.player_color_index = player_index if RunData.is_coop_run else - 1
+				missing_locked_panel.set_description(ItemService.fengliu_get_missing_required_item_set_text(element.item, missing_required_item_set))
+			return
+
 	if element == null or element.is_random or not _fengliu_is_unique_selection_capped(element.item, element.player_index):
 		._update_locked_panel(element, player_index)
 		return
@@ -149,6 +159,13 @@ func _fengliu_count_picked_unique_copies(weapon, player_index: int) -> int:
 			count += 1
 
 	return count
+
+
+# 当前玩家本次初始武器选择已选的武器数量
+func _fengliu_get_picked_weapon_count(player_index: int) -> int:
+	if player_index < 0 or player_index >= _player_weapons.size():
+		return 0
+	return _player_weapons[player_index].size()
 
 
 # 独武是否已达到本次可选的持有上限

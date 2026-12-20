@@ -214,12 +214,12 @@ func fengliu_resolve_substitute_payment(shop_item) -> int:
 		return FENGLIU_PAY_NONE
 
 	var cost: int = int(ceil(shop_item.value / float(effect[1])))
-	var current_stat: int = int(RunData.get_stat(effect[0], player_index))
+	var current_stat: int = int(RunData.fengliu_stats_stop_amount(effect[0], player_index))
 
 	if current_stat - cost < 0:
 		return FENGLIU_PAY_NONE
 
-	RunData.remove_stat(effect[0], cost, player_index)
+	RunData.fengliu_stats_stop_remove(effect[0], cost, player_index)
 	return FENGLIU_PAY_STATS
 
 

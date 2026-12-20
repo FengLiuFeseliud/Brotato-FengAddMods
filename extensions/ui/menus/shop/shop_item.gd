@@ -17,7 +17,10 @@ var fengliu_item_gold_value = 0 # 道具材料原价（hp_shop 会把 value 改�
 
 # 切换到指定属性的代付图标与价格
 func _fengliu_stats_shop_item_icon(stats_hash: int, ratio: int) -> void:
-    var material_icon: Image = ItemService.get_stat_icon(stats_hash).get_data()
+    var stat_icon: Resource = RunData.fengliu_stats_stop_icon(stats_hash)
+    if stat_icon == null:
+        stat_icon = material_ui_icon
+    var material_icon: Image = stat_icon.get_data()
     var texture: = ImageTexture.new()
     texture.create_from_image(material_icon)
 
@@ -27,7 +30,7 @@ func _fengliu_stats_shop_item_icon(stats_hash: int, ratio: int) -> void:
         base_price = value
     # 切换为属性代付图标与价格
     _button.set_material_icon(texture)
-    _button.set_value(int(ceil(base_price / float(max(1, ratio)))), int(RunData.get_stat(stats_hash, player_index)))
+    _button.set_value(int(ceil(base_price / float(max(1, ratio)))), RunData.fengliu_stats_stop_amount(stats_hash, player_index))
 
 
 # 属性代付：材料足够且允许时保留材料，否则用属性代付显示

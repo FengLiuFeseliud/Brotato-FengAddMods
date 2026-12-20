@@ -34,6 +34,17 @@ const FENGLIU_LATE_EXTENSIONS := [
 	"entities/structures/turret/turret.gd",
 ]
 
+# 这些跨 mod 兼容扩展同样延迟到 _ready 安装：ModLoader 会在脚本扩展继承排序阶段
+const FENGLIU_LATE_COMPAT_EXTENSIONS := [
+	"mods/Dbear-Capybara/extensions/shop/cultivation_shop_storage.gd",
+]
+
+# Dbear 的 mod_main 在 _enter_tree 就编译了 dragon_refine_shop.gd，其中的
+# preload 常量仍指向旧储物戒脚本；延迟安装的兼容扩展只接管了路径缓存，
+# 旧脚本创建的储物戒节点需要迁移到兼容扩展脚本上才会出现兑换按钮。
+const DBEAR_POUCH_STORAGE_MOD_ID := "Dbear-Capybara"
+const DBEAR_POUCH_STORAGE_BASE_PATH := "res://mods-unpacked/Dbear-Capybara/extensions/shop/cultivation_shop_storage.gd"
+
 
 # turret.gd 扩展在 _ready 通过 take_over_path 接管后，这些早已编译好的原版炮台
 # 子类（BuilderTurret 等）的 extends Turret 仍指向旧原版 Turret，不会回溯更新。
@@ -47,6 +58,8 @@ const FENGLIU_TURRET_CHILD_SCRIPTS := [
 ]
 
 var zone_event_service = null
+var _fengliu_pouch_storage_base_script: Script = null
+var _fengliu_pouch_storage_extension_script: Script = null
 
 
 
@@ -133,6 +146,9 @@ func _install_compat_mod_extensions(dir_path: String, mod_id: String) -> void:
 		if dir.current_is_dir():
 			_install_compat_mod_extensions(full_path, mod_id)
 		elif file_name.get_extension() == "gd":
+			if _is_late_compat_extension(full_path):
+				file_name = dir.get_next()
+				continue
 			var relative_path := full_path.trim_prefix(COMPAT_EXTENSIONS_DIR + mod_id + "/")
 			var base_path := "res://mods-unpacked/" + mod_id + "/" + relative_path
 			if _fengliu_resource_exists(base_path):
@@ -159,10 +175,88 @@ func _is_late_extension(path: String) -> bool:
 	return false
 
 
+func _is_late_compat_extension(path: String) -> bool:
+	for late_path in FENGLIU_LATE_COMPAT_EXTENSIONS:
+		if path.ends_with(late_path):
+			return true
+	return false
+
+
 func _install_late_extensions() -> void:
 	for late_path in FENGLIU_LATE_EXTENSIONS:
 		ModLoaderLog.info("install late extension: %s" % late_path, MOD_ID)
 		ModLoaderMod.install_script_extension(EXTENSIONS_DIR + late_path)
+	for compat_rel_path in FENGLIU_LATE_COMPAT_EXTENSIONS:
+		_install_late_compat_extension(compat_rel_path)
+
+
+# compat_rel_path 形如 "mods/<mod_id>/<原mod内相对路径>"
+func _install_late_compat_extension(compat_rel_path: String) -> void:
+	var full_path := EXTENSIONS_DIR + compat_rel_path
+	var after_mods := compat_rel_path.trim_prefix("mods/")
+	var slash := after_mods.find("/")
+	if slash == -1:
+		return
+	var mod_id := after_mods.substr(0, slash)
+	var relative_path := after_mods.substr(slash + 1)
+	var mod_data = ModLoaderStore.mod_data.get(mod_id)
+	if mod_data == null or not mod_data.is_active or not mod_data.is_loadable:
+		ModLoaderLog.info("Skip late compat extensions for inactive mod: %s" % mod_id, MOD_ID)
+		return
+	var base_path := "res://mods-unpacked/" + mod_id + "/" + relative_path
+	if not _fengliu_resource_exists(base_path):
+		ModLoaderLog.warning("Late compat base not found, skip: %s -> %s" % [full_path, base_path], MOD_ID)
+		return
+	ModLoaderLog.info("Installed late compat extension: %s (mod %s)" % [full_path, mod_id], MOD_ID)
+	ModLoaderMod.install_script_extension(full_path)
+
+
+func _fengliu_install_pouch_storage_hook() -> void:
+	var mod_data = ModLoaderStore.mod_data.get(DBEAR_POUCH_STORAGE_MOD_ID)
+	if mod_data == null or not mod_data.is_active or not mod_data.is_loadable:
+		return
+	if not _fengliu_resource_exists(DBEAR_POUCH_STORAGE_BASE_PATH):
+		return
+	var extension_script = load(DBEAR_POUCH_STORAGE_BASE_PATH)
+	if extension_script == null or not extension_script is Script:
+		return
+	if not _fengliu_script_has_method(extension_script, "_fengliu_install_exchange_button"):
+		return
+	var base_script: Script = extension_script.get_base_script()
+	if base_script == null:
+		return
+	_fengliu_pouch_storage_base_script = base_script
+	_fengliu_pouch_storage_extension_script = extension_script
+	var tree := get_tree()
+	if tree != null and not tree.is_connected("node_added", self, "_on_fengliu_node_added"):
+		tree.connect("node_added", self, "_on_fengliu_node_added")
+
+
+func _fengliu_script_has_method(script: Script, method_name: String) -> bool:
+	if script == null:
+		return false
+	for entry in script.get_script_method_list():
+		if str(entry.get("name", "")) == method_name:
+			return true
+	return false
+
+
+func _on_fengliu_node_added(node: Node) -> void:
+	if node == null or _fengliu_pouch_storage_base_script == null or _fengliu_pouch_storage_extension_script == null:
+		return
+	if node.get_script() != _fengliu_pouch_storage_base_script:
+		return
+	var saved_properties := {}
+	for property in node.get_property_list():
+		if (int(property.get("usage", 0)) & PROPERTY_USAGE_SCRIPT_VARIABLE) == 0:
+			continue
+		var property_name := str(property.get("name", ""))
+		if property_name == "":
+			continue
+		saved_properties[property_name] = node.get(property_name)
+	node.set_script(_fengliu_pouch_storage_extension_script)
+	for property_name in saved_properties.keys():
+		node.set(property_name, saved_properties[property_name])
 
 
 func add_translations() -> void:
@@ -174,6 +268,7 @@ func add_translations() -> void:
 
 func _ready()->void:
 	_install_late_extensions()
+	_fengliu_install_pouch_storage_hook()
 	# 必须在 late extension 之后执行：恢复出来的 BuilderTurret 才会继承本 mod 的 turret 扩展
 	_fengliu_refresh_turret_children()
 

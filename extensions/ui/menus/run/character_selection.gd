@@ -77,3 +77,76 @@ func _fengliu_pw_unbind_session() -> void:
 	if _fengliu_pw_session.is_connected("session_closed", self, "_fengliu_pw_on_session_closed"):
 		_fengliu_pw_session.disconnect("session_closed", self, "_fengliu_pw_on_session_closed")
 	_fengliu_pw_session = null
+
+
+# 套组需求在 update_data_list 中找不到对应数据时也按禁用处理
+func _is_element_disabled(element: InventoryElement) -> bool:
+	if ._is_element_disabled(element):
+		return true
+
+	if element == null or element.is_random or element.item == null:
+		return false
+	if element.item.is_locked:
+		return false
+
+	return ItemService.fengliu_get_missing_required_item_set(element.item) != ""
+
+
+# 随机分支先排除缺失套组，再交给父类，保留其他 mod 对 _on_element_pressed 的扩展链
+func _on_element_pressed(element: InventoryElement, inventory_player_index: int) -> void:
+	if not element.is_random:
+		._on_element_pressed(element, inventory_player_index)
+		return
+
+	var original_elements = displayed_elements[0]
+	var filtered_elements: = []
+	var has_available_element := false
+	for displayed_element in original_elements:
+		if ItemService.fengliu_get_missing_required_item_set(displayed_element) != "":
+			continue
+		filtered_elements.push_back(displayed_element)
+		if displayed_element.is_locked:
+			continue
+		if _get_item_disabled_update(displayed_element) != null:
+			continue
+		if _get_item_disabled_dlc_stat(displayed_element) != "":
+			continue
+		has_available_element = true
+
+	if not has_available_element:
+		return
+
+	if filtered_elements.size() == original_elements.size():
+		._on_element_pressed(element, inventory_player_index)
+		return
+
+	displayed_elements[0] = filtered_elements
+	._on_element_pressed(element, inventory_player_index)
+	displayed_elements[0] = original_elements
+
+
+func _clear_unavailable_selection(player_index: int) -> void:
+	if player_index < 0 or player_index >= _player_characters.size():
+		return
+
+	._clear_unavailable_selection(player_index)
+
+	var character = _player_characters[player_index]
+	if character != null and ItemService.fengliu_get_missing_required_item_set(character) != "":
+		_clear_selected_element(player_index)
+
+
+# 套组数据缺失时显示“订阅{0}来选择这个角色”，其余锁定状态交给父类
+func _update_locked_panel(element: InventoryElement, player_index: int) -> void:
+	var locked_panels: = _get_locked_panels()
+	if player_index >= 0 and player_index < locked_panels.size() and element != null and not element.is_random and element.item != null and not element.item.is_locked:
+		var missing_required_item_set: String = ItemService.fengliu_get_missing_required_item_set(element.item)
+		if missing_required_item_set != "" and _get_element_disabled_update(element) == null:
+			var locked_panel = locked_panels[player_index]
+			locked_panel.visible = element.is_special
+			if locked_panel.visible:
+				locked_panel.player_color_index = player_index if RunData.is_coop_run else - 1
+				locked_panel.set_description(ItemService.fengliu_get_missing_required_item_set_text(element.item, missing_required_item_set))
+			return
+
+	._update_locked_panel(element, player_index)

@@ -1409,6 +1409,36 @@ func remove_stat(stat_hsh: int, value: int, player_index: int) -> void :
 		fengliu_request_full_shield_link(player_index)
 
 
+# 属性代付：读取当前可用于代付的属性数量（灵石走卡皮巴拉货币）
+func fengliu_stats_stop_amount(stat_hsh: int, player_index: int) -> int:
+	if stat_hsh == Keys.generate_hash("capybara_cultivation_currency"):
+		if has_method("capybara_get_cultivation_currency"):
+			return int(call("capybara_get_cultivation_currency", player_index))
+		return 0
+	return int(get_stat(stat_hsh, player_index))
+
+
+# 属性代付：扣除指定数量的属性（灵石走卡皮巴拉货币）
+func fengliu_stats_stop_remove(stat_hsh: int, amount: int, player_index: int) -> void:
+	if stat_hsh == Keys.generate_hash("capybara_cultivation_currency"):
+		if has_method("capybara_add_cultivation_currency"):
+			call("capybara_add_cultivation_currency", -amount, player_index)
+		return
+	remove_stat(stat_hsh, amount, player_index)
+
+
+# 属性代付：读取图标（灵石使用卡皮巴拉灵石图标）
+func fengliu_stats_stop_icon(stat_hsh: int) -> Resource:
+	if stat_hsh == Keys.generate_hash("capybara_cultivation_currency"):
+		var settings_path = "res://mods-unpacked/Dbear-Capybara/contents/zones/saint_world_zone/stats/cultivation_settings.tres"
+		if ResourceLoader.exists(settings_path):
+			var settings = load(settings_path)
+			if settings != null and settings.cultivation_currency_icon != null:
+				return settings.cultivation_currency_icon
+		return null
+	return ItemService.get_stat_icon(stat_hsh)
+
+
 # 按属性价值比例把属性换算为材料（基础 60 材料）
 func fengliu_get_stat_ratios_from_price(stats_hash: int) -> int:
 	return int(60 / fengliu_stat_upgrade_ratios[stats_hash])
@@ -1427,8 +1457,8 @@ func get_player_currency(player_index: int) -> int:
 		return .get_player_currency(player_index)
 
 	var effect = effects[0]
-	# 按属性值折算货币
-	return int(get_stat(effect[0], player_index) * effect[1])
+	# 按属性值折算货币（灵石等自定义货币走代付适配）
+	return fengliu_stats_stop_amount(effect[0], player_index) * effect[1]
 
 
 # 扩展移除货币
@@ -1450,8 +1480,8 @@ func remove_currency(value: int, player_index: int) -> void :
 		.remove_currency(0, player_index)
 		return
 
-	# 按属性值扣除
-	remove_stat(effects[0][0], int(ceil(value / float(effects[0][1]))), player_index)
+	# 按属性值扣除（灵石等自定义货币走代付适配）
+	fengliu_stats_stop_remove(effects[0][0], int(ceil(value / float(effects[0][1]))), player_index)
 
 
 # 移除道具负面效果
