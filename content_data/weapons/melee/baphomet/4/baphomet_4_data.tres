@@ -30,3 +30,5 @@ sets = [ ExtResource( 9 ), ExtResource( 10 ) ]
 scene = ExtResource( 3 )
 stats = ExtResource( 2 )
 add_to_chars_as_starting = [  ]
+required_item_sets = ["fengliu", "abyssal_terrors"]
+required_dlc_stat = "curse"

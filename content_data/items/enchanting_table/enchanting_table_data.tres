@@ -24,3 +24,5 @@ max_nb = -1
 item_appearances = [  ]
 tags = [  ]
 hide_in_codex = true
+required_item_sets = ["fengliu", "abyssal_terrors"]
+required_dlc_stat = "curse"

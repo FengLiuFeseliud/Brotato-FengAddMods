@@ -13,7 +13,7 @@ func _pop():
 	_fengliu_hide_unavailable_items()
 
 
-# 跳过 hide_in_codex 或找不到 required_item_sets 对应套组数据的内容
+# 跳过 hide_in_codex、找不到 required_item_sets 对应套组数据或需求 DLC 不可用的内容
 func _fengliu_hide_unavailable_items() -> void:
 	_fengliu_filter_inventory(inventory_items, true)
 	_fengliu_filter_inventory(inventory_weapons, false)

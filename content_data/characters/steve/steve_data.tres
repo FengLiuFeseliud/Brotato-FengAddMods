@@ -36,4 +36,5 @@ banned_items = [ "item_lumberjack_shirt" ]
 banned_upgrades = [  ]
 starting_weapons = [ ExtResource( 5 ) ]
 starting_items = [  ]
-required_item_set = "fengliu"
+required_item_sets = ["fengliu", "abyssal_terrors"]
+required_dlc_stat = "curse"

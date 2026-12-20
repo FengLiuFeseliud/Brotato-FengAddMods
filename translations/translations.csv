@@ -471,5 +471,7 @@ DAOYOU,Daoist,道友
 ITEM_SET_SUBSCRIBE_REQUIRED_FOR_CHARACTER,Subscribe to {0} to select this character,订阅{0}来选择这个角色
 ITEM_SET_SUBSCRIBE_REQUIRED_FOR_WEAPON,Subscribe to {0} to select this weapon,订阅{0}来选择这件武器
 ITEM_SET_NEED_NAME_DBEAR_CAPYBARA,Dbear Capybara,卡皮巴拉和他的小伙伴们
+ITEM_SET_NEED_NAME_ABYSSAL_TERRORS,Abyssal Terrors,深海魔怪
+ITEM_SET_NEED_NAME_PRIMAL_DREAD,Primal Dread,史前惧兽
 EFFECT_POUCH_SLOT_EXCHANGE,Your cultivation stones can be used to expand storage space,你的灵石可用于增加储物空间
 EFFECT_REALM_BREAKTHROUGH_STAT_GAIN,Gain {0} {1} when your highest realm increases,突破最高境界时{0}{1}

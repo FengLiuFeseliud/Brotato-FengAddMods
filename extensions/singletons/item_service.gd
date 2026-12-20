@@ -23,10 +23,6 @@ const FENGLIU_UPDATE_TRES = "res://mods-unpacked/FengLiu-FengAddMods/content_dat
 const FENGLIU_CONTENT_DIR = "res://mods-unpacked/FengLiu-FengAddMods/content_data/"
 # 参与原生注册的子目录（其余目录只放子资源，不注册）
 const FENGLIU_DYNAMIC_CONTENT_SUBDIRS := ["characters", "items", "weapons", "sets", "upgrades"]
-# 依赖 DLC 的角色：对应 DLC 不可用时不注册，避免预览/开局引用缺失的 DLC 内容
-const FENGLIU_DLC_DEPENDENT_CHARACTERS := {
-	"main_server": "abyssal_terrors",
-}
 
 # 独特标记套装：独武出现概率 1% 起、每波 +1%；另有图标/文字视觉
 const FENGLIU_UNIQUE_CHANCE_PER_WAVE = 0.01
@@ -1400,32 +1396,51 @@ func fengliu_get_required_dlc_stats(item) -> Array:
 	return required_dlc_stats
 
 
-# 返回第一个未满足的物品集需求对应更新数据；全部满足返回 null
+# 按 id 返回 update_data_list 中的 UpdateData；找不到返回 null
+func fengliu_get_update_data_by_id(update_id: String) -> UpdateData:
+	for update_data in update_data_list:
+		if update_data != null and update_data.id == update_id:
+			return update_data
+	return null
+
+
+# 返回第一个未满足的物品集需求对应更新数据；全部满足或找不到套组数据时返回 null
 func fengliu_get_disabled_required_update(item) -> UpdateData:
 	for required_item_set in fengliu_get_required_item_sets(item):
 		if ProgressData.has_item_set(required_item_set):
 			continue
-		for update_data in update_data_list:
-			if update_data != null and update_data.id == required_item_set:
-				return update_data
+		var update_data_for_set = fengliu_get_update_data_by_id(required_item_set)
+		if update_data_for_set != null:
+			return update_data_for_set
 	return null
 
 
 # 返回第一个“未激活且找不到对应 UpdateData”的物品集需求 id；没有则返回空串
+# 与原版一致：DLC 未拥有但 UpdateData 仍在列表中时不算缺失，由激活套组提示流程处理
 func fengliu_get_missing_required_item_set(item) -> String:
 	for required_item_set in fengliu_get_required_item_sets(item):
 		if ProgressData.has_item_set(required_item_set):
 			continue
-
-		var has_update_data := false
-		for update_data in update_data_list:
-			if update_data != null and update_data.id == required_item_set:
-				has_update_data = true
-				break
-
-		if not has_update_data:
+		if fengliu_get_update_data_by_id(required_item_set) == null:
 			return required_item_set
 	return ""
+
+
+# 需求的套组或 DLC 属性对应 UpdateData 当前不可用（如 DLC 未拥有）时返回 true
+func fengliu_has_unavailable_dlc_requirement(item) -> bool:
+	for required_item_set in fengliu_get_required_item_sets(item):
+		var update_data_for_set = fengliu_get_update_data_by_id(required_item_set)
+		if update_data_for_set != null and not ProgressData.is_update_data_available(update_data_for_set):
+			return true
+
+	for required_dlc_stat in fengliu_get_required_dlc_stats(item):
+		var update_id: String = ProgressData.fengliu_get_dlc_stat_update_id(required_dlc_stat)
+		if update_id == "":
+			continue
+		var update_data_for_dlc_stat = fengliu_get_update_data_by_id(update_id)
+		if update_data_for_dlc_stat == null or not ProgressData.is_update_data_available(update_data_for_dlc_stat):
+			return true
+	return false
 
 
 # 缺失套组时的锁定面板文本；角色/武器分别使用对应文案
@@ -1972,12 +1987,13 @@ func fengliu_is_hidden_in_codex(item) -> bool:
 	return item.get("hide_in_codex") == true
 
 
-# 图鉴 / 物品套组统一隐藏判定：hide_in_codex 标记，或 required_item_sets 指向找不到数据的套组
+# 图鉴 / 物品套组统一隐藏判定：hide_in_codex、找不到套组数据，或需求所属 DLC 不可用
 func fengliu_is_hidden_from_codex_and_item_sets(item) -> bool:
 	if fengliu_is_hidden_in_codex(item):
 		return true
-
-	return fengliu_get_missing_required_item_set(item) != ""
+	if fengliu_get_missing_required_item_set(item) != "":
+		return true
+	return fengliu_has_unavailable_dlc_requirement(item)
 
 
 # 读档前登记效果实例槽位（mod_main 已登记一次，这里幂等兜底，与本函数的读档顺序无关）
@@ -2019,20 +2035,6 @@ func _fengliu_collect_content_dir(dir_path: String, content: Dictionary) -> void
 			_fengliu_collect_content_file(full_path, content)
 
 
-# 角色依赖的 DLC 是否可用；没有登记依赖的角色一律通过
-func _fengliu_is_character_dlc_available(data) -> bool:
-	var character_id: String = str(data.my_id)
-	var dlc_id: String = FENGLIU_DLC_DEPENDENT_CHARACTERS.get(character_id, "")
-	if dlc_id == "":
-		return true
-
-	if ProgressData.is_dlc_available(dlc_id):
-		return true
-
-	ModLoaderLog.info("Skip DLC-dependent character %s: DLC %s not available." % [character_id, dlc_id], FENGLIU_MOD_ID)
-	return false
-
-
 func _fengliu_collect_content_file(file_path: String, content: Dictionary) -> void:
 	var data = load(file_path)
 	if data == null:
@@ -2040,8 +2042,7 @@ func _fengliu_collect_content_file(file_path: String, content: Dictionary) -> vo
 		return
 
 	if data is CharacterData:
-		if _fengliu_is_character_dlc_available(data):
-			content["characters"].push_back(data)
+		content["characters"].push_back(data)
 	elif data is WeaponData:
 		# 属性池升级效果：.tres 的 value 统一留 0，品阶按武器 tier 补齐（tooltip 罗马数字 / 发放升级项）
 		_fengliu_sync_stat_pool_effect_tier(data)

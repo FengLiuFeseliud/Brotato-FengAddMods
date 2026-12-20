@@ -4,7 +4,7 @@ extends "res://ui/menus/pages/menu_item_sets.gd"
 var _fengliu_dlc_stat_entries: Dictionary = {}
 
 
-# 物品套组页额外隐藏 ModItemData 标记或找不到 required_item_sets 对应套组数据的内容
+# 物品套组页额外隐藏 ModItemData 标记、找不到 required_item_sets 对应套组数据或需求 DLC 不可用的内容
 func _is_hidden_in_item_set(item) -> bool:
 	return ._is_hidden_in_item_set(item) or ItemService.fengliu_is_hidden_from_codex_and_item_sets(item)
 
