@@ -14,6 +14,10 @@ signal fengliu_fanatic_add(value, player_index)
 const WEAPON_SET_EFFECT_SCRIPT = preload("res://mods-unpacked/FengLiu-FengAddMods/effects/weapons/effect_weapon_set.gd")
 
 
+# 缺失套组而被禁用的角色在悬停预览时抑制 add_item/remove_item（仅匹配同一角色引用）
+var fengliu_character_preview_suppressed_item = null
+
+
 const ALL_SECONDARY_STATS = [
 	"consumable_heal",
 	"xp_gain",
@@ -1798,6 +1802,9 @@ func fengliu_restore_cursed_keep_values(item_data: ItemParentData, base_data: It
 
 # 扩展添加道具：诅咒水壶入库前先还原树效果
 func add_item(item: ItemData, player_index: int, is_selection: bool = false) -> void:
+	# 缺失套组禁用角色的悬停预览只显示提示，不做实际入库与效果结算
+	if fengliu_character_preview_suppressed_item != null and item == fengliu_character_preview_suppressed_item:
+		return
 	# 入库前先还原被诅咒水壶的收获产树效果
 	fengliu_normalize_cursed_effect(item)
 	# 入库前把「最大生命 → 护盾」改写落到道具本体（背包对象 = apply 对象）
@@ -1871,6 +1878,9 @@ func fengliu_get_owned_unique_weapon(weapon: WeaponData, player_index: int):
 # 满盾联动事件钩子：道具移除时通知玩家重新判定（不再每帧轮询）
 # 1.2.0 起原版 remove_item 新增第 4 个参数 apply_replacement，签名必须一致
 func remove_item(item: ItemData, player_index: int, by_id: bool = false, apply_replacement: bool = true) -> void :
+	# 与 add_item 配对：被抑制的悬停预览不执行移除及后续结算
+	if fengliu_character_preview_suppressed_item != null and item == fengliu_character_preview_suppressed_item:
+		return
 	.remove_item(item, player_index, by_id, apply_replacement)
 	fengliu_request_full_shield_link(player_index)
 	# 持有角色数可能变化：「每持有一个角色加属性」重新结算

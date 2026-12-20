@@ -136,6 +136,22 @@ func _clear_unavailable_selection(player_index: int) -> void:
 		_clear_selected_element(player_index)
 
 
+# 缺失套组而被禁用的角色：悬停只显示锁定说明，不执行临时入库的属性预览
+func _on_element_focused(element: InventoryElement, inventory_player_index: int, displayPanelData: bool = true) -> void:
+	var suppressed_item = null
+	if element != null and not element.is_random and element.item != null and not element.item.is_locked and ItemService.fengliu_get_missing_required_item_set(element.item) != "":
+		suppressed_item = element.item
+
+	var previous_suppressed_item = RunData.fengliu_character_preview_suppressed_item
+	if suppressed_item != null:
+		RunData.fengliu_character_preview_suppressed_item = suppressed_item
+
+	._on_element_focused(element, inventory_player_index, displayPanelData)
+
+	if suppressed_item != null:
+		RunData.fengliu_character_preview_suppressed_item = previous_suppressed_item
+
+
 # 套组数据缺失时显示“订阅{0}来选择这个角色”，其余锁定状态交给父类
 func _update_locked_panel(element: InventoryElement, player_index: int) -> void:
 	var locked_panels: = _get_locked_panels()

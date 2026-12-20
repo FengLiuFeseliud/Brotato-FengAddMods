@@ -22,6 +22,17 @@ func set_item(item_data: ItemParentData, player_index: int, item_count: = 1) -> 
 		_fengliu_append_zone_event_texts(item_data)
 
 	_fengliu_prepend_action_effects(item_data, player_index)
+	# 任一玩家持有隐藏描述效果时隐藏效果与属性描述区域（角色条目不隐藏）
+	var hide_info := false
+	for player_index in RunData.get_player_count():
+		if RunData.get_player_effect(effect_fengliu_hide_item_description, player_index).size() > 0:
+			hide_info = true
+			break
+	if hide_info and item is CharacterData:
+		hide_info = false
+	_vbox_container.visible = show_details and expand_indefinitely and not hide_info
+	_scroll_container.visible = show_details and not expand_indefinitely and not hide_info
+	_set_scroll_input_enabled(_scroll_container.visible)
 
 
 # 自定义标题（非道具）时清掉上一次的彩虹
@@ -124,22 +135,4 @@ func _fengliu_prepend_action_effects(item_data, player_index: int) -> void:
 		prepend_index += 1
 
 	effects.visible = true
-
-
-# 任一玩家持有隐藏道具与武器描述效果时返回 true
-func _fengliu_any_player_hide_item_description() -> bool:
-	for player_index in RunData.get_player_count():
-		if RunData.get_player_effect(effect_fengliu_hide_item_description, player_index).size() > 0:
-			return true
-	return false
-
-
-# 商店商品与背包详情：按需隐藏效果/属性描述区域（保留图标、名称、品质等）
-func fengliu_set_item_description_hidden(requested: bool) -> void:
-	var hide_info: bool = requested and _fengliu_any_player_hide_item_description()
-	if hide_info and item is CharacterData:
-		hide_info = false
-	_vbox_container.visible = show_details and expand_indefinitely and not hide_info
-	_scroll_container.visible = show_details and not expand_indefinitely and not hide_info
-	_set_scroll_input_enabled(_scroll_container.visible)
 

@@ -4,10 +4,6 @@ const MOD_ID = "FengAddMods"
 const MOD_DIR = "res://mods-unpacked/FengLiu-FengAddMods/"
 const EXTENSIONS_DIR = MOD_DIR + "extensions/"
 const COMPAT_EXTENSIONS_DIR = EXTENSIONS_DIR + "mods/"
-const CONTENT_DATA_DIR = MOD_DIR + "content_data.tres"
-const CONTENT_DIR = MOD_DIR + "content_data/"
-# 参与动态注册的子目录（其余目录只放子资源，不注册）
-const FENGLIU_DYNAMIC_CONTENT_SUBDIRS := ["characters", "items", "weapons", "sets", "upgrades"]
 
 
 # 排除不希望自动获得 mod 初始武器的角色
@@ -34,16 +30,10 @@ const FENGLIU_LATE_EXTENSIONS := [
 	"entities/structures/turret/turret.gd",
 ]
 
-# 这些跨 mod 兼容扩展同样延迟到 _ready 安装：ModLoader 会在脚本扩展继承排序阶段
+# 这些跨 mod 兼容扩展同样延迟到 _ready 安装：避免在 ModLoader 排序阶段提前加载，
 const FENGLIU_LATE_COMPAT_EXTENSIONS := [
 	"mods/Dbear-Capybara/extensions/shop/cultivation_shop_storage.gd",
 ]
-
-# Dbear 的 mod_main 在 _enter_tree 就编译了 dragon_refine_shop.gd，其中的
-# preload 常量仍指向旧储物戒脚本；延迟安装的兼容扩展只接管了路径缓存，
-# 旧脚本创建的储物戒节点需要迁移到兼容扩展脚本上才会出现兑换按钮。
-const DBEAR_POUCH_STORAGE_MOD_ID := "Dbear-Capybara"
-const DBEAR_POUCH_STORAGE_BASE_PATH := "res://mods-unpacked/Dbear-Capybara/extensions/shop/cultivation_shop_storage.gd"
 
 
 # turret.gd 扩展在 _ready 通过 take_over_path 接管后，这些早已编译好的原版炮台
@@ -57,34 +47,18 @@ const FENGLIU_TURRET_CHILD_SCRIPTS := [
 	"res://entities/structures/turret/wandering_bot/wandering_bot.gd",
 ]
 
-var zone_event_service = null
-var _fengliu_pouch_storage_base_script: Script = null
-var _fengliu_pouch_storage_extension_script: Script = null
 
+var zone_event_service = null
+# 旧基类脚本 -> 迁移目标扩展脚本（见 _install_compat_migration_hook）
+var _fengliu_script_migrations := {}
 
 
 func _init():
-	# 先排除 The-BossRush 对 item_parent_data 的扩展
-	_block_boss_rush_item_parent_data_extension()
 	add_translations()
 
 	# 安装 extensions 目录下的全部覆盖脚本
 	ModLoaderLog.info("add extensions...", MOD_ID)
 	_install_extensions_from_dir(EXTENSIONS_DIR)
-
-
-# 强兼 The-BossRush
-func _block_boss_rush_item_parent_data_extension() -> void:
-	# 阻止 The-BossRush 扩展 item_parent_data.gd：替换该基类会破坏
-	# ItemData / CharacterData / WeaponData 的类型继承关系，导致游戏编译脚本报
-	# "item_parent_data.gd will never be an instance of ItemData"。
-	# The-BossRush 加载顺序在本 mod 之前，_init 运行时它的扩展路径已排队到
-	# ModLoaderStore.script_extensions，而 handle_script_extensions() 尚未执行。
-	for i in range(ModLoaderStore.script_extensions.size() - 1, -1, -1):
-		var ext_path: String = ModLoaderStore.script_extensions[i]
-		if "/The-BossRush/" in ext_path and ext_path.ends_with("/items/global/item_parent_data.gd"):
-			ModLoaderStore.script_extensions.remove(i)
-			ModLoaderLog.info("Blocked item_parent_data.gd extension from The-BossRush: %s" % ext_path, MOD_ID)
 
 
 func _install_extensions_from_dir(dir_path: String) -> void:
@@ -145,10 +119,7 @@ func _install_compat_mod_extensions(dir_path: String, mod_id: String) -> void:
 		var full_path := dir_path.plus_file(file_name)
 		if dir.current_is_dir():
 			_install_compat_mod_extensions(full_path, mod_id)
-		elif file_name.get_extension() == "gd":
-			if _is_late_compat_extension(full_path):
-				file_name = dir.get_next()
-				continue
+		elif file_name.get_extension() == "gd" and not _is_late_compat_extension(full_path):
 			var relative_path := full_path.trim_prefix(COMPAT_EXTENSIONS_DIR + mod_id + "/")
 			var base_path := "res://mods-unpacked/" + mod_id + "/" + relative_path
 			if _fengliu_resource_exists(base_path):
@@ -169,17 +140,11 @@ func _fengliu_resource_exists(path: String) -> bool:
 
 
 func _is_late_extension(path: String) -> bool:
-	for late_path in FENGLIU_LATE_EXTENSIONS:
-		if path.ends_with(late_path):
-			return true
-	return false
+	return FENGLIU_LATE_EXTENSIONS.has(path.trim_prefix(EXTENSIONS_DIR))
 
 
 func _is_late_compat_extension(path: String) -> bool:
-	for late_path in FENGLIU_LATE_COMPAT_EXTENSIONS:
-		if path.ends_with(late_path):
-			return true
-	return false
+	return FENGLIU_LATE_COMPAT_EXTENSIONS.has(path.trim_prefix(EXTENSIONS_DIR))
 
 
 func _install_late_extensions() -> void:
@@ -190,62 +155,86 @@ func _install_late_extensions() -> void:
 		_install_late_compat_extension(compat_rel_path)
 
 
-# compat_rel_path 形如 "mods/<mod_id>/<原mod内相对路径>"
-func _install_late_compat_extension(compat_rel_path: String) -> void:
-	var full_path := EXTENSIONS_DIR + compat_rel_path
-	var after_mods := compat_rel_path.trim_prefix("mods/")
-	var slash := after_mods.find("/")
+# 把 "mods/<mod_id>/<原mod内相对路径>" 解析为兼容扩展与镜像基类路径。
+# 返回字典字段：valid、reason、mod_id、relative_path、extension_path、base_path。
+func _fengliu_compat_paths(compat_rel_path: String) -> Dictionary:
+	var result := {"valid": false, "reason": ""}
+	if not compat_rel_path.begins_with("mods/"):
+		result["reason"] = "invalid"
+		return result
+	var after_mods: String = compat_rel_path.trim_prefix("mods/")
+	var slash: int = after_mods.find("/")
 	if slash == -1:
-		return
-	var mod_id := after_mods.substr(0, slash)
-	var relative_path := after_mods.substr(slash + 1)
+		result["reason"] = "invalid"
+		return result
+	var mod_id: String = after_mods.substr(0, slash)
+	var relative_path: String = after_mods.substr(slash + 1)
+	var base_path := "res://mods-unpacked/" + mod_id + "/" + relative_path
+	result["mod_id"] = mod_id
+	result["relative_path"] = relative_path
+	result["extension_path"] = EXTENSIONS_DIR + compat_rel_path
+	result["base_path"] = base_path
 	var mod_data = ModLoaderStore.mod_data.get(mod_id)
 	if mod_data == null or not mod_data.is_active or not mod_data.is_loadable:
-		ModLoaderLog.info("Skip late compat extensions for inactive mod: %s" % mod_id, MOD_ID)
-		return
-	var base_path := "res://mods-unpacked/" + mod_id + "/" + relative_path
+		result["reason"] = "inactive"
+		return result
 	if not _fengliu_resource_exists(base_path):
-		ModLoaderLog.warning("Late compat base not found, skip: %s -> %s" % [full_path, base_path], MOD_ID)
-		return
-	ModLoaderLog.info("Installed late compat extension: %s (mod %s)" % [full_path, mod_id], MOD_ID)
-	ModLoaderMod.install_script_extension(full_path)
+		result["reason"] = "missing"
+		return result
+	result["valid"] = true
+	return result
 
 
-func _fengliu_install_pouch_storage_hook() -> void:
-	var mod_data = ModLoaderStore.mod_data.get(DBEAR_POUCH_STORAGE_MOD_ID)
-	if mod_data == null or not mod_data.is_active or not mod_data.is_loadable:
+# compat_rel_path 形如 "mods/<mod_id>/<原mod内相对路径>"
+func _install_late_compat_extension(compat_rel_path: String) -> void:
+	var info := _fengliu_compat_paths(compat_rel_path)
+	if not info["valid"]:
+		var reason: String = info["reason"]
+		if reason == "inactive":
+			ModLoaderLog.info("Skip late compat extensions for inactive mod: %s" % info["mod_id"], MOD_ID)
+		elif reason == "missing":
+			ModLoaderLog.warning("Late compat base not found, skip: %s -> %s" % [info["extension_path"], info["base_path"]], MOD_ID)
 		return
-	if not _fengliu_resource_exists(DBEAR_POUCH_STORAGE_BASE_PATH):
+	ModLoaderLog.info("Installed late compat extension: %s (mod %s)" % [info["extension_path"], info["mod_id"]], MOD_ID)
+	ModLoaderMod.install_script_extension(info["extension_path"])
+
+
+# 通用迁移钩子：延迟安装的兼容扩展，其原基类可能已被其它 mod preload 进常量
+# （如 Dbear 的 dragon_refine_shop.gd），只接管路径缓存不会更新旧脚本创建的节点。
+# 这里登记“旧基类脚本 -> 扩展链顶端脚本”，节点加入场景树时替换脚本并保留已赋值成员。
+func _install_compat_migration_hook() -> void:
+	_fengliu_script_migrations.clear()
+	for compat_rel_path in FENGLIU_LATE_COMPAT_EXTENSIONS:
+		var info := _fengliu_compat_paths(compat_rel_path)
+		if not info["valid"]:
+			continue
+		var base_path: String = info["base_path"]
+		var saved = ModLoaderStore.saved_scripts.get(base_path, [])
+		if saved.size() < 2:
+			continue
+		var top_script: Script = saved[saved.size() - 1]
+		# saved[0] 是原基类副本；saved[1..] 是各扩展脚本，记录每个扩展的直接父脚本
+		for i in range(1, saved.size()):
+			var entry = saved[i]
+			if entry == null:
+				continue
+			var parent_script: Script = entry.get_base_script()
+			if parent_script != null:
+				_fengliu_script_migrations[parent_script] = top_script
+	if _fengliu_script_migrations.empty():
 		return
-	var extension_script = load(DBEAR_POUCH_STORAGE_BASE_PATH)
-	if extension_script == null or not extension_script is Script:
-		return
-	if not _fengliu_script_has_method(extension_script, "_fengliu_install_exchange_button"):
-		return
-	var base_script: Script = extension_script.get_base_script()
-	if base_script == null:
-		return
-	_fengliu_pouch_storage_base_script = base_script
-	_fengliu_pouch_storage_extension_script = extension_script
 	var tree := get_tree()
 	if tree != null and not tree.is_connected("node_added", self, "_on_fengliu_node_added"):
 		tree.connect("node_added", self, "_on_fengliu_node_added")
 
 
-func _fengliu_script_has_method(script: Script, method_name: String) -> bool:
-	if script == null:
-		return false
-	for entry in script.get_script_method_list():
-		if str(entry.get("name", "")) == method_name:
-			return true
-	return false
-
-
 func _on_fengliu_node_added(node: Node) -> void:
-	if node == null or _fengliu_pouch_storage_base_script == null or _fengliu_pouch_storage_extension_script == null:
+	if node == null or _fengliu_script_migrations.empty():
 		return
-	if node.get_script() != _fengliu_pouch_storage_base_script:
+	var base_script = node.get_script()
+	if base_script == null or not _fengliu_script_migrations.has(base_script):
 		return
+	var extension_script: Script = _fengliu_script_migrations[base_script]
 	var saved_properties := {}
 	for property in node.get_property_list():
 		if (int(property.get("usage", 0)) & PROPERTY_USAGE_SCRIPT_VARIABLE) == 0:
@@ -254,8 +243,8 @@ func _on_fengliu_node_added(node: Node) -> void:
 		if property_name == "":
 			continue
 		saved_properties[property_name] = node.get(property_name)
-	node.set_script(_fengliu_pouch_storage_extension_script)
-	for property_name in saved_properties.keys():
+	node.set_script(extension_script)
+	for property_name in saved_properties:
 		node.set(property_name, saved_properties[property_name])
 
 
@@ -268,7 +257,7 @@ func add_translations() -> void:
 
 func _ready()->void:
 	_install_late_extensions()
-	_fengliu_install_pouch_storage_hook()
+	_install_compat_migration_hook()
 	# 必须在 late extension 之后执行：恢复出来的 BuilderTurret 才会继承本 mod 的 turret 扩展
 	_fengliu_refresh_turret_children()
 
@@ -319,36 +308,26 @@ func fengliu_inject_starting_weapons() -> void:
 		ModLoaderLog.warning("No FengAddMods weapon registered in ItemService.weapons, skip injection.", MOD_ID)
 		return
 
-	# 注入前快照：角色原池品阶、套装限制、fengliu_can_rand_set_weapon 的 key 套装、缩放属性负向修改
-	var character_tiers := {}
-	var character_restricted_sets := {}
-	var character_key_sets := {}
-	var character_stat_modifiers := {}
-	for character in ItemService.characters:
-		if character == null:
-			continue
-
-		character_tiers[character.my_id] = _fengliu_get_starting_weapon_tier(character)
-		character_restricted_sets[character.my_id] = _fengliu_get_restricted_weapon_set_ids(character)
-		character_stat_modifiers[character.my_id] = _fengliu_get_character_stat_modifiers(character)
-
-		var key_set_ids := _fengliu_get_can_rand_set_weapon_set_ids(character)
-		if key_set_ids.size() > 0:
-			character_key_sets[character.my_id] = key_set_ids
+	# 角色与武器各预处理一次，避免在 武器×角色 循环里重复扫描效果、初始池与缩放属性
+	var character_infos := _fengliu_build_character_infos()
+	var mod_weapon_groups := _fengliu_build_weapon_groups(mod_weapons_by_tier)
+	var base_weapon_groups := _fengliu_build_weapon_groups(base_weapons_by_tier)
 
 	# 本 Mod 武器：所有角色（排除名单 / 武器类型冲突 / 套装限制在函数内判定）
 	var reduction_counts := {}
 	var mod_tier_counts := {}
-	var total_mod_injected := _fengliu_inject_weapons_by_tier(mod_weapons_by_tier, character_tiers, character_restricted_sets, character_stat_modifiers, false, mod_tier_counts, reduction_counts)
+	var total_mod_injected := _fengliu_inject_weapon_groups(mod_weapon_groups, character_infos, false, mod_tier_counts, reduction_counts)
 
 	# 原版（含 DLC）武器：只注入给带 fengliu_can_rand_set_weapon 的角色，且只注入 key 套装
 	var base_tier_counts := {}
-	var total_base_injected := _fengliu_inject_weapons_by_tier(base_weapons_by_tier, character_tiers, character_key_sets, character_stat_modifiers, true, base_tier_counts, reduction_counts)
+	var total_base_injected := _fengliu_inject_weapon_groups(base_weapon_groups, character_infos, true, base_tier_counts, reduction_counts)
 
 	var restricted_characters := {}
-	for character_id in character_restricted_sets:
-		if character_restricted_sets[character_id].size() > 0:
-			restricted_characters[character_id] = character_restricted_sets[character_id]
+	var stat_modifiers_by_id := {}
+	for info in character_infos:
+		stat_modifiers_by_id[info["id"]] = info["stat_modifiers"]
+		if info["restricted_sets"].size() > 0:
+			restricted_characters[info["id"]] = info["restricted_sets"]
 
 	var total_reduction_blocked := 0
 	var stat_reduction_characters := {}
@@ -357,7 +336,7 @@ func fengliu_inject_starting_weapons() -> void:
 		if blocked_count <= 0:
 			continue
 		total_reduction_blocked += blocked_count
-		stat_reduction_characters[character_id] = {"blocked": blocked_count, "stats": character_stat_modifiers[character_id]}
+		stat_reduction_characters[character_id] = {"blocked": blocked_count, "stats": stat_modifiers_by_id.get(character_id, {})}
 
 	ModLoaderLog.info("FengAddMods starting weapon injection finished, mod=%d, base=%d, total=%d, mod_tiers=%s, base_tiers=%s, weapon_reduction_blocked=%d, restricted_characters=%s, stat_reduction_characters=%s." % [total_mod_injected, total_base_injected, total_mod_injected + total_base_injected, str(mod_tier_counts), str(base_tier_counts), total_reduction_blocked, str(restricted_characters), str(stat_reduction_characters)], MOD_ID)
 
@@ -381,31 +360,122 @@ func _fengliu_get_starting_weapon_tier(character) -> int:
 	return single_tier if single_tier >= 0 else 0
 
 
-# 判断该角色是否可以接收这把武器
-func _fengliu_can_inject_starting_weapon(character, weapon, restricted_set_ids: Array) -> bool:
-	# 排除名单内的角色
-	if FENGLIU_INJECT_EXCLUDE_CHARACTERS.has(character.my_id):
-		return false
+# 预处理角色：品阶、武器类型限制、套装限制、属性修正、已拥有武器 id
+func _fengliu_build_character_infos() -> Array:
+	var infos := []
+	for character in ItemService.characters:
+		if character == null:
+			continue
 
-	var is_ranged: bool = weapon.type == WeaponData.Type.RANGED
-	# 角色效果与武器类型冲突时不注入
+		var sets := _fengliu_get_character_weapon_sets(character)
+		var flags := _fengliu_get_character_weapon_flags(character)
+		var weapon_ids := {}
+		if character.starting_weapons != null:
+			for starting_weapon in character.starting_weapons:
+				if starting_weapon != null:
+					weapon_ids[str(starting_weapon.my_id)] = true
+
+		infos.push_back({
+			"character": character,
+			"id": str(character.my_id),
+			"tier": _fengliu_get_starting_weapon_tier(character),
+			"excluded": FENGLIU_INJECT_EXCLUDE_CHARACTERS.has(character.my_id),
+			"no_weapons": flags["no_weapons"],
+			"no_ranged": flags["no_ranged"],
+			"no_melee": flags["no_melee"],
+			"restricted_sets": sets["restricted"],
+			"key_sets": sets["key_sets"],
+			"stat_modifiers": _fengliu_get_character_stat_modifiers(character),
+			"weapon_ids": weapon_ids
+		})
+
+	return infos
+
+
+# 一次性收集角色效果里的武器套装限制与 fengliu_can_rand_set_weapon key 套装
+func _fengliu_get_character_weapon_sets(character) -> Dictionary:
+	var restricted := []
+	var key_sets := []
 	for effect in character.effects:
 		if effect == null:
 			continue
 
-		if effect.text_key == "effect_no_weapons":
-			return false
+		if _fengliu_is_class_bonus_effect(effect):
+			_fengliu_push_set_id(restricted, str(effect.set_id))
+		elif _fengliu_is_can_rand_set_weapon_effect(effect):
+			var set_id := _fengliu_get_can_rand_set_weapon_set_id(effect)
+			_fengliu_push_set_id(restricted, set_id)
+			_fengliu_push_set_id(key_sets, set_id)
 
-		if is_ranged and effect.key == "no_ranged_weapons":
-			return false
-		if not is_ranged and effect.key == "no_melee_weapons":
-			return false
+	return {"restricted": restricted, "key_sets": key_sets}
 
-	# 角色带套装限制（武器类别加成 / fengliu_can_rand_set_weapon）时，只注入对应套装的武器
-	if restricted_set_ids.size() > 0 and not _fengliu_weapon_has_any_set(weapon, restricted_set_ids):
+
+# 角色效果对武器类型的禁用标记（无武器 / 无远程 / 无近战）
+func _fengliu_get_character_weapon_flags(character) -> Dictionary:
+	var flags := {"no_weapons": false, "no_ranged": false, "no_melee": false}
+	for effect in character.effects:
+		if effect == null:
+			continue
+
+		if str(effect.text_key) == "effect_no_weapons":
+			flags["no_weapons"] = true
+
+		var effect_key := str(effect.key)
+		if effect_key == "no_ranged_weapons":
+			flags["no_ranged"] = true
+		elif effect_key == "no_melee_weapons":
+			flags["no_melee"] = true
+
+	return flags
+
+
+# 判断角色是否可以接收预处理后的武器
+func _fengliu_can_inject_starting_weapon(info: Dictionary, weapon_info: Dictionary, filter_sets: Array) -> bool:
+	if info["excluded"] or info["no_weapons"]:
 		return false
 
+	var is_ranged: bool = weapon_info["is_ranged"]
+	if is_ranged and info["no_ranged"]:
+		return false
+	if not is_ranged and info["no_melee"]:
+		return false
+
+	# 角色带套装限制时，只注入对应套装的武器
+	if filter_sets.size() > 0:
+		var weapon_sets: Dictionary = weapon_info["set_lookup"]
+		var matched := false
+		for set_id in filter_sets:
+			if weapon_sets.has(set_id):
+				matched = true
+				break
+		if not matched:
+			return false
+
 	return true
+
+
+# 预处理武器：远程标记、套装集合、缩放属性列表
+func _fengliu_build_weapon_groups(weapons_by_tier: Dictionary) -> Array:
+	var groups := []
+	for tier in weapons_by_tier:
+		var weapons := []
+		for weapon in weapons_by_tier[tier]:
+			var set_lookup := {}
+			if weapon.sets != null:
+				for set in weapon.sets:
+					if set == null or not ("my_id" in set):
+						continue
+					set_lookup[str(set.my_id)] = true
+
+			weapons.push_back({
+				"weapon": weapon,
+				"id": str(weapon.my_id),
+				"is_ranged": weapon.type == WeaponData.Type.RANGED,
+				"set_lookup": set_lookup,
+				"scaling_stats": _fengliu_get_weapon_scaling_stats(weapon)
+			})
+		groups.push_back({"tier": tier, "weapons": weapons})
+	return groups
 
 
 # 按品阶把武器放进对应数组
@@ -422,37 +492,45 @@ func _fengliu_is_base_weapon(weapon) -> bool:
 	return path.begins_with("res://weapons/") or path.begins_with("res://dlcs/")
 
 
-# 按品阶把武器池注入给角色
-# only_filtered_characters=true 时只处理 character_filter_sets 里登记过的角色（用于「原版武器仅给 key 角色」）
-func _fengliu_inject_weapons_by_tier(weapons_by_tier: Dictionary, character_tiers: Dictionary, character_filter_sets: Dictionary, character_stat_modifiers: Dictionary, only_filtered_characters: bool, tier_counts: Dictionary, reduction_counts: Dictionary) -> int:
+# 按品阶把预处理后的武器池注入给角色
+# use_key_sets=true 时只处理带 key 套装的角色（用于「原版武器仅给 key 角色」）
+func _fengliu_inject_weapon_groups(weapon_groups: Array, character_infos: Array, use_key_sets: bool, tier_counts: Dictionary, reduction_counts: Dictionary) -> int:
 	var total_injected := 0
-	for tier in weapons_by_tier:
-		for weapon in weapons_by_tier[tier]:
-			for character in ItemService.characters:
-				if character == null:
-					continue
-
+	for group in weapon_groups:
+		var tier = group["tier"]
+		for weapon_info in group["weapons"]:
+			var weapon = weapon_info["weapon"]
+			var weapon_id: String = weapon_info["id"]
+			var scaling_stats: Array = weapon_info["scaling_stats"]
+			for info in character_infos:
 				# 只给「原初始武器池为该品阶」的角色注入
-				if character_tiers.get(character.my_id, 0) != tier:
+				if info["tier"] != tier:
 					continue
 
-				var set_ids: Array = character_filter_sets.get(character.my_id, [])
-				if only_filtered_characters and set_ids.size() == 0:
+				var filter_sets: Array
+				if use_key_sets:
+					filter_sets = info["key_sets"]
+					if filter_sets.size() == 0:
+						continue
+				else:
+					filter_sets = info["restricted_sets"]
+
+				if not _fengliu_can_inject_starting_weapon(info, weapon_info, filter_sets):
 					continue
 
-				if not _fengliu_can_inject_starting_weapon(character, weapon, set_ids):
-					continue
-
-				if _fengliu_character_has_starting_weapon(character, weapon.my_id):
+				var weapon_ids: Dictionary = info["weapon_ids"]
+				if weapon_ids.has(weapon_id):
 					continue
 
 				# 角色效果削弱了这把武器的缩放属性（直接负值，或「X的修改」负值且无正值修正）→ 不注入
-				var stat_modifiers: Dictionary = character_stat_modifiers.get(character.my_id, {})
-				if _fengliu_weapon_blocked_by_stat_modifiers(weapon, stat_modifiers):
-					reduction_counts[character.my_id] = int(reduction_counts.get(character.my_id, 0)) + 1
+				var stat_modifiers: Dictionary = info["stat_modifiers"]
+				if _fengliu_weapon_blocked_by_stat_modifiers(scaling_stats, stat_modifiers):
+					var character_id: String = info["id"]
+					reduction_counts[character_id] = int(reduction_counts.get(character_id, 0)) + 1
 					continue
 
-				character.starting_weapons.push_back(weapon)
+				info["character"].starting_weapons.push_back(weapon)
+				weapon_ids[weapon_id] = true
 				total_injected += 1
 				tier_counts[tier] = int(tier_counts.get(tier, 0)) + 1
 
@@ -529,7 +607,7 @@ func _fengliu_get_weapon_scaling_stats(weapon) -> Array:
 #   - 直接属性负值：命中任一缩放属性即不注入
 #   - 「X的修改」负值：仅当武器的所有缩放属性都没有正值修正时才不注入
 #     （双倍率武器「一降一升」且没有直接负值时仍可注入）
-func _fengliu_weapon_blocked_by_stat_modifiers(weapon, modifiers: Dictionary) -> bool:
+func _fengliu_weapon_blocked_by_stat_modifiers(scaling_stats: Array, modifiers: Dictionary) -> bool:
 	var direct: Dictionary = modifiers.get("direct", {})
 	var gains: Dictionary = modifiers.get("gains", {})
 	if direct.size() == 0 and gains.size() == 0:
@@ -537,7 +615,7 @@ func _fengliu_weapon_blocked_by_stat_modifiers(weapon, modifiers: Dictionary) ->
 
 	var has_gain_negative := false
 	var has_gain_positive := false
-	for stat_name in _fengliu_get_weapon_scaling_stats(weapon):
+	for stat_name in scaling_stats:
 		if direct.has(stat_name):
 			return true
 		if gains.has(stat_name):
@@ -548,37 +626,6 @@ func _fengliu_weapon_blocked_by_stat_modifiers(weapon, modifiers: Dictionary) ->
 				has_gain_positive = true
 
 	return has_gain_negative and not has_gain_positive
-
-
-# 收集角色「武器套装限制」：武器类别加成（ClassBonusEffect）+ 只允许指定套装（fengliu_can_rand_set_weapon）
-func _fengliu_get_restricted_weapon_set_ids(character) -> Array:
-	var set_ids := []
-	for effect in character.effects:
-		if effect == null:
-			continue
-
-		if _fengliu_is_class_bonus_effect(effect):
-			_fengliu_push_set_id(set_ids, str(effect.set_id))
-			
-		elif _fengliu_is_can_rand_set_weapon_effect(effect):
-			_fengliu_push_set_id(set_ids, _fengliu_get_can_rand_set_weapon_set_id(effect))
-
-	return set_ids
-
-
-# 收集角色 fengliu_can_rand_set_weapon 锁定的套装 id
-func _fengliu_get_can_rand_set_weapon_set_ids(character) -> Array:
-	var set_ids := []
-	for effect in character.effects:
-		if effect == null:
-			continue
-
-		if not _fengliu_is_can_rand_set_weapon_effect(effect):
-			continue
-
-		_fengliu_push_set_id(set_ids, _fengliu_get_can_rand_set_weapon_set_id(effect))
-
-	return set_ids
 
 
 # fengliu_can_rand_set_weapon 的锁定套装（运行时随机的效果优先取已抽中的 roll_set）
@@ -613,30 +660,6 @@ func _fengliu_is_class_bonus_effect(effect) -> bool:
 		return false
 
 	return effect.key == "effect_weapon_class_bonus" or effect.key == "EFFECT_WEAPON_CLASS_BONUS"
-
-
-# 武器是否属于给定套装（任一匹配即可）
-func _fengliu_weapon_has_any_set(weapon, set_ids: Array) -> bool:
-	if weapon.sets == null:
-		return false
-
-	for set in weapon.sets:
-		if set == null or not ("my_id" in set):
-			continue
-
-		if set_ids.has(set.my_id):
-			return true
-
-	return false
-
-
-# 该角色初始武器池中是否已有同 id 武器
-func _fengliu_character_has_starting_weapon(character, weapon_my_id: String) -> bool:
-	# 遍历初始武器池，存在同 id 武器即视为已拥有
-	for starting_weapon in character.starting_weapons:
-		if starting_weapon != null and starting_weapon.my_id == weapon_my_id:
-			return true
-	return false
 
 
 # 登记「玩家效果槽里存效果实例」的 custom_key（必须在读档之前调用）

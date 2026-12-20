@@ -461,15 +461,15 @@ EFFECT_DASH_FORWARD,"Dash {0} pixels toward the attack direction on each attack.
 WEAPON_PIG_SLAUGHTER_KNIFE,Pig Slaughter Knife,杀猪刀
 WEAPON_CRYSTAL_CRAB_TACHI,"Crystal Crab Tachi","晶蟹太刀"
 EFFECT_WEAPON_HIT_RING_SPREAD,"On hit, {0} chance to trigger an expanding crystal spike spread that deals weapon panel damage; +1 spread per {1} range",击中敌人后有{0}概率触发一次扩散晶刺对敌人造成武器面板伤害，每{1}范围加一次扩散
-EFFECT_CRYSTAL_CRAB_TACHI_MEMORIAL,[color=gray]纪念元气骑士2017[/color],[color=gray]纪念元气骑士2017[/color]
-EFFECT_DISGUISED_FRUIT,{0}概率将水果替换为随机道具,{0}概率将水果替换为随机道具
-EFFECT_HIDE_ITEM_DESCRIPTION,道具与武器不再显示效果与属性描述,道具与武器不再显示效果与属性描述
-EFFECT_NO_SHOP,商店里没有任何东西,商店里没有任何东西
-SCAVENGER,拾荒者,拾荒者
-EFFECT_HIT_DROP_BACKPACK_ITEM,受击时随机将背包中的一件道具掉落为道具消耗品,受击时将掉落背包中的道具
-DAOYOU,道友,道友
-ITEM_SET_SUBSCRIBE_REQUIRED_FOR_CHARACTER,订阅{0}来选择这个角色,订阅{0}来选择这个角色
-ITEM_SET_SUBSCRIBE_REQUIRED_FOR_WEAPON,订阅{0}来选择这件武器,订阅{0}来选择这件武器
+EFFECT_CRYSTAL_CRAB_TACHI_MEMORIAL,[color=gray]In memory of Soul Knight 2017[/color],[color=gray]纪念元气骑士2017[/color]
+EFFECT_DISGUISED_FRUIT,{0} chance to replace a fruit with a random item,{0}概率将水果替换为随机道具
+EFFECT_HIDE_ITEM_DESCRIPTION,Items and weapons no longer show effect and stat descriptions,道具与武器不再显示效果与属性描述
+EFFECT_NO_SHOP,There is nothing in the shop,商店里没有任何东西
+SCAVENGER,Scavenger,拾荒者
+EFFECT_HIT_DROP_BACKPACK_ITEM,"When hit, a random item in your backpack is dropped as an item consumable",受击时将掉落背包中的道具
+DAOYOU,Daoist,道友
+ITEM_SET_SUBSCRIBE_REQUIRED_FOR_CHARACTER,Subscribe to {0} to select this character,订阅{0}来选择这个角色
+ITEM_SET_SUBSCRIBE_REQUIRED_FOR_WEAPON,Subscribe to {0} to select this weapon,订阅{0}来选择这件武器
 ITEM_SET_NEED_NAME_DBEAR_CAPYBARA,Dbear Capybara,卡皮巴拉和他的小伙伴们
 EFFECT_POUCH_SLOT_EXCHANGE,Your cultivation stones can be used to expand storage space,你的灵石可用于增加储物空间
 EFFECT_REALM_BREAKTHROUGH_STAT_GAIN,Gain {0} {1} when your highest realm increases,突破最高境界时{0}{1}
