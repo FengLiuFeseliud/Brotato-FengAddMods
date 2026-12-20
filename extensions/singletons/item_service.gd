@@ -1972,6 +1972,14 @@ func fengliu_is_hidden_in_codex(item) -> bool:
 	return item.get("hide_in_codex") == true
 
 
+# 图鉴 / 物品套组统一隐藏判定：hide_in_codex 标记，或 required_item_sets 指向找不到数据的套组
+func fengliu_is_hidden_from_codex_and_item_sets(item) -> bool:
+	if fengliu_is_hidden_in_codex(item):
+		return true
+
+	return fengliu_get_missing_required_item_set(item) != ""
+
+
 # 读档前登记效果实例槽位（mod_main 已登记一次，这里幂等兜底，与本函数的读档顺序无关）
 func _fengliu_ensure_effect_slot_keys() -> void:
 	var mod_node = get_node_or_null("/root/ModLoader/FengLiu-FengAddMods")

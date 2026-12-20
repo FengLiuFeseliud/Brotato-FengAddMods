@@ -4,9 +4,18 @@ extends "res://ui/menus/pages/menu_item_sets.gd"
 var _fengliu_dlc_stat_entries: Dictionary = {}
 
 
-# 物品套组页额外隐藏 ModItemData 标记的道具
+# 物品套组页额外隐藏 ModItemData 标记或找不到 required_item_sets 对应套组数据的内容
 func _is_hidden_in_item_set(item) -> bool:
-	return ._is_hidden_in_item_set(item) or ItemService.fengliu_is_hidden_in_codex(item)
+	return ._is_hidden_in_item_set(item) or ItemService.fengliu_is_hidden_from_codex_and_item_sets(item)
+
+
+# 角色/武器/道具/进化道具统一过滤隐藏项
+func _fill_inventory(inventory: InventoryContainer, label: String, elements: Array) -> void:
+	var visible_elements: Array = []
+	for element in elements:
+		if element != null and not ItemService.fengliu_is_hidden_from_codex_and_item_sets(element):
+			visible_elements.append(element)
+	._fill_inventory(inventory, label, visible_elements)
 
 
 func _ready() -> void :
