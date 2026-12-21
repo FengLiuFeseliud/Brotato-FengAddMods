@@ -54,6 +54,7 @@ WEAPON_KEY,Key,花园钥匙
 WEAPON_MAGIC_WAND,Magic Wand,魔仙棒
 WEAPON_MOD_MOLOTOV,Molotov,燃烧瓶
 WEAPON_MOP,Mop,拖把
+WEAPON_MOUSE,Mouse,鼠标
 WEAPON_ORDINARY_GREATSWORD,Ordinary Greatsword,普通的大剑
 WEAPON_PLUNGER,Plunger,马桶搋子
 WEAPON_RAPHAEL,Raphael,拉斐尔
@@ -82,6 +83,7 @@ ITEM_CLOWN_FISH,Clown Fish,小丑鱼
 ITEM_CLOWN_FISH_USED,Resting Clown Fish,休息的小丑鱼
 ITEM_COBBLESTONE,Cobblestone,圆石
 ITEM_CORNER_GUARD,Corner Guard,防撞角
+ITEM_CURSOR,Cursor,光标
 ITEM_DIAMOND,Diamond,钻石
 ITEM_DIRECTED_TRAINING,Directed Training,定向训练
 ITEM_EMERALD,Emerald,绿宝石
@@ -187,6 +189,7 @@ EFFECT_CONSUMABLE_SHIELD_REGEN_VALUE,Restores {0} shield when you use a consumab
 EFFECT_CONSUMABLE_STAT,"Picking up a Consumable permanently grants {1} {2}",捡起一个消耗品时永久{1}{2}
 EFFECT_CONVERT_STAT_ON_APPLY,Convert {0}% of your {1} into {2} (every {3} {1} converts {4} {2}),将{0}%的{1}转换为{2}（每{3}点{1}转换{4}点{2}）
 EFFECT_CRESCENT_STAFF_MOON,"While held, summons a moon that orbits you; the moon is affected by Attack Speed and weapon Range.",持有时召唤月牙环绕玩家，月牙受攻速与武器范围影响
+EFFECT_CURSOR,"Summons {0} Cursor(s). Locks onto a target, selects an area, and after a total of {2} seconds of selection and waiting, deals {3} ({4}) damage to enemies within {1} and has a {5} chance to instantly kill enemies. Cursor movement speed is 1.5x the player's movement speed.",生成{0}个光标，锁定目标框选区域等待共{2}秒后，对{1}范围内的敌人造成{3}（{4}）伤害，有{5}概率秒杀敌人，光标移动速度为玩家移动速度的1.5倍
 EFFECT_DIAMOND_CAN_DROP_ITEM,"Can mine stone, iron ore, lapis lazuli, emerald, diamond, obsidian",可以挖掘石头，铁矿，青金石，绿宝石，钻石，黑曜石
 EFFECT_ELECTRIC_GUN_EXPLODING_BULLET,"After every {0} normal shots, the next shot is a ball lightning that explodes for {1}% of the weapon's panel damage; affected by Explosion Size and Explosion Damage",每{0}次射击后射击球形闪电，命中后爆炸并造成{1}%面板伤害，受爆炸范围与爆炸伤害属性影响
 EFFECT_EMERALD_CAN_USE,"If you find a villager, seems to be usable for trading?",找到村民的话，好像可以用来换点什么？
