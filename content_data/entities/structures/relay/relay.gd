@@ -10,6 +10,8 @@ const AREA_ALPHA: = 0.22
 const AURA_TEXTURE_RADIUS: = 125.0
 # 兜底加成
 const ATTACK_SPEED_PERCENT_DEFAULT: = 0
+# 原版“构筑物描边”高亮色 alpha（与 Turret 一致）
+const HIGHLIGHT_OUTLINE_ALPHA: = 0.5
 
 onready var _relay_shape: CollisionShape2D = $RelayArea / CollisionShape2D
 onready var _aura: Sprite = $RelayArea / Aura
@@ -21,6 +23,12 @@ var _structures_in_area: Array = []
 var _attack_speed_percent: int = ATTACK_SPEED_PERCENT_DEFAULT
 # 本座中继器的区域半径
 var _area_radius: int = 0
+
+
+func _ready() -> void:
+	._ready()
+	_connect_turret_highlighting_signal()
+	update_highlight()
 
 
 # 生成时刷新区域外观，并把加成规则算好
@@ -37,6 +45,8 @@ func set_data(data: Resource) -> void:
 		curse_particle_instance = curse_particles.instance()
 		add_child(curse_particle_instance)
 		_apply_curse_outline()
+
+	update_highlight()
 
 
 # 取效果资源的数值
@@ -96,11 +106,62 @@ func _physics_process(_delta: float) -> void:
 
 # 给中心图标套上诅咒紫色描边
 func _apply_curse_outline() -> void:
+	_apply_outline_colors([Utils.CURSE_COLOR])
+
+
+# 原版“构筑物描边”开关：高亮描边在内，诅咒描边在外
+func update_highlight(_value: bool = true) -> void:
+	if dead:
+		return
+
+	var colors: Array = []
+	if ProgressData.settings.turret_highlighting:
+		var highlight_color: Color = CoopService.get_player_color(player_index) if RunData.is_coop_run else Utils.HIGHLIGHT_COLOR
+		highlight_color.a = HIGHLIGHT_OUTLINE_ALPHA
+		colors.append(highlight_color)
+	if is_cursed:
+		colors.append(Utils.CURSE_COLOR)
+
+	_apply_outline_colors(colors)
+
+
+# 按顺序给中心图标套上原版多层描边；outline_color_0 为内圈，后续依次为外圈
+func _apply_outline_colors(colors: Array) -> void:
+	if colors.empty():
+		_center_icon.material = null
+		return
+
 	var mat: = ShaderMaterial.new()
 	mat.shader = outline_material.shader
 	mat.set_shader_param("texture_size", _center_icon.texture.get_size())
 	mat.set_shader_param("width", 3.0)
 	mat.set_shader_param("alpha", 1.0)
 	mat.set_shader_param("desaturation", 0.0)
-	mat.set_shader_param("outline_color_0", Utils.CURSE_COLOR)
+	for i in range(colors.size()):
+		mat.set_shader_param("outline_color_%s" % i, colors[i])
 	_center_icon.material = mat
+
+
+# 连接原版暂停菜单的“构筑物描边”开关
+func _connect_turret_highlighting_signal() -> void:
+	var tree = get_tree()
+	if tree == null:
+		return
+	var scene = tree.current_scene
+	if scene == null:
+		return
+
+	var pause_menu = scene.get("_pause_menu")
+	if pause_menu == null:
+		pause_menu = scene.get_node_or_null("UI/PauseMenu")
+	if pause_menu == null:
+		return
+
+	var menu_options = pause_menu.get("_menu_options")
+	if menu_options == null:
+		menu_options = pause_menu.get_node_or_null("Menus/MenuOptions")
+	if menu_options == null or not menu_options.has_signal("turret_highlighting_changed"):
+		return
+
+	if not menu_options.is_connected("turret_highlighting_changed", self, "update_highlight"):
+		menu_options.connect("turret_highlighting_changed", self, "update_highlight")
