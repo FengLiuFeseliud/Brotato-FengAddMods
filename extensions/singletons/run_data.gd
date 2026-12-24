@@ -18,7 +18,9 @@ const WEAPON_SET_EFFECT_SCRIPT = preload("res://mods-unpacked/FengLiu-FengAddMod
 var fengliu_character_preview_suppressed_item = null
 
 
-const ALL_SECONDARY_STATS = [
+# 原版次要属性；本模组自己的次要属性哈希在 RunData 就绪后由 ItemService 同步到 fengliu_secondary_stat_hashs
+const BASE_SECONDARY_STATS = [
+	"piercing",
 	"consumable_heal",
 	"xp_gain",
 	"effect_pickup_range",
@@ -40,20 +42,6 @@ const ALL_SECONDARY_STATS = [
 
 	"hp_start_wave",
 	"hp_start_next_wave",
-
-	"fengliu_bullet_scale",
-	"fengliu_tree_drop_double",
-	"fengliu_rekindling",
-	"fengliu_reduce_shield_damage",
-	"fengliu_consumable_shield_regen",
-	"fengliu_wanted_item_tag_chance",
-	"fengliu_hit_shield_drop_consumable",
-	"fengliu_puddle_size",
-	"fengliu_overheal",
-	"fengliu_ignore_knockback_resistance",
-	"fengliu_freeze_chance",
-	"fengliu_fanatic_duration",
-	"fengliu_fanatic_chance",
 ]
 
 
@@ -88,24 +76,6 @@ const FENGLIU_EXTRA_PRIMARY_STAT_KEYS = [
 # 需要确保 gain_<属性> 槽位存在的原版属性（用于“修改倍率”效果）
 const FENGLIU_EXTRA_STAT_GAIN_KEYS = [
 	"fossil_count"
-]
-
-
-# 自定义次要属性
-const FENGLIU_EXTRA_SECONDARY_STAT_KEYS = [
-	"fengliu_bullet_scale",
-	"fengliu_tree_drop_double",
-	"fengliu_rekindling",
-	"fengliu_reduce_shield_damage",
-	"fengliu_consumable_shield_regen",
-	"fengliu_wanted_item_tag_chance",
-	"fengliu_hit_shield_drop_consumable",
-	"fengliu_puddle_size",
-	"fengliu_overheal",
-	"fengliu_ignore_knockback_resistance",
-	"fengliu_freeze_chance",
-	"fengliu_fanatic_duration",
-	"fengliu_fanatic_chance",
 ]
 
 
@@ -224,6 +194,9 @@ var fengliu_item_plastic_candy_jar_hash = Keys.generate_hash("item_plastic_candy
 var fengliu_item_titration_solution_hash = Keys.generate_hash("item_titration_solution")
 var fengliu_item_stairs_hash = Keys.generate_hash("item_stairs") # 台阶道具追踪哈希
 
+# 本模组 stats 目录的次要属性哈希
+var fengliu_secondary_stat_hashs: Array = []
+
 var stat_after_change_wave_value_count = {}
 var all_secondary_stats_hashs = []
 var all_secondary_abs_debuff_stats_hashs = []
@@ -288,16 +261,28 @@ func _ready() -> void :
 			primary_stats_list.append(Keys.generate_hash(stat_id))
 
 	# 生成次要属性哈希
-	for secondary_stat in ALL_SECONDARY_STATS:
+	for secondary_stat in BASE_SECONDARY_STATS:
 		all_secondary_stats_hashs.append(Keys.generate_hash(secondary_stat))
+
+	# 生成绝对值负面属性哈希，同时并入完整次要属性列表
+	for item_debuff in ALL_SECONDARY_ABS_DEBUFF_STATS:
+		var item_debuff_hash = Keys.generate_hash(item_debuff)
+		all_secondary_abs_debuff_stats_hashs.append(item_debuff_hash)
+		if not all_secondary_stats_hashs.has(item_debuff_hash):
+			all_secondary_stats_hashs.append(item_debuff_hash)
 
 	# 生成道具负面效果哈希
 	for item_debuff in ALL_ITEM_DEBUFF:
 		all_item_debuff_hashs.append(Keys.generate_hash(item_debuff))
 
-	# 生成绝对值负面属性哈希
-	for item_debuff in ALL_SECONDARY_ABS_DEBUFF_STATS:
-		all_secondary_abs_debuff_stats_hashs.append(Keys.generate_hash(item_debuff))
+
+	ItemService.fengliu_sync_secondary_stat_hashs()
+	for stat_hash in fengliu_secondary_stat_hashs:
+		if not all_secondary_stats_hashs.has(stat_hash):
+			all_secondary_stats_hashs.append(stat_hash)
+
+	# 读档可能早于本函数执行并生成过槽位列表，这里补一次本模组的次要属性槽位
+	fengliu_ensure_extra_stat_slots()
 	if not ProgressData.is_connected("item_sets_changed", self, "_fengliu_on_item_sets_changed"):
 		ProgressData.connect("item_sets_changed", self, "_fengliu_on_item_sets_changed")
 
@@ -475,20 +460,22 @@ func fengliu_ensure_extra_stat_slots(player_index: int = - 1) -> void :
 
 # 懒生成需补齐的效果键哈希列表
 func _fengliu_init_extra_stat_hashs() -> void :
-	# 已生成则直接复用
-	if not _fengliu_extra_stat_hashs.empty():
-		return
-
-	for stat_key in FENGLIU_EXTRA_SECONDARY_STAT_KEYS:
-		_fengliu_extra_stat_hashs.append(Keys.generate_hash(stat_key))
+	# 本 mod 的次要属性槽位
+	for stat_hash in fengliu_secondary_stat_hashs:
+		if not _fengliu_extra_stat_hashs.has(stat_hash):
+			_fengliu_extra_stat_hashs.append(stat_hash)
 
 	# 自定义主要属性的修改键
 	for stat_key in FENGLIU_EXTRA_PRIMARY_STAT_KEYS:
-		_fengliu_extra_stat_hashs.append(Keys.generate_hash("gain_" + stat_key))
+		var stat_gain_hash = Keys.generate_hash("gain_" + stat_key)
+		if not _fengliu_extra_stat_hashs.has(stat_gain_hash):
+			_fengliu_extra_stat_hashs.append(stat_gain_hash)
 
 	# 原版属性做“修改倍率”时，原版 init_effects 未预建对应的 gain_ 槽位
 	for stat_key in FENGLIU_EXTRA_STAT_GAIN_KEYS:
-		_fengliu_extra_stat_hashs.append(Keys.generate_hash("gain_" + stat_key))
+		var stat_gain_hash = Keys.generate_hash("gain_" + stat_key)
+		if not _fengliu_extra_stat_hashs.has(stat_gain_hash):
+			_fengliu_extra_stat_hashs.append(stat_gain_hash)
 
 
 # 扩展追踪效果初始化
@@ -1520,7 +1507,7 @@ func fengliu_remove_all_secondary_stats(new_effects: Array, reversal: bool = tru
 		var effect_key_hash = effect.key_hash
 
 		# 非次要属性则跳过
-		if not effect_key_hash in all_secondary_stats_hashs and not effect_key_hash in all_secondary_abs_debuff_stats_hashs:
+		if not effect_key_hash in all_secondary_stats_hashs:
 			continue
 
 		var effect_value = effect.value

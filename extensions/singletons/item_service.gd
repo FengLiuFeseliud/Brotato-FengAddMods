@@ -151,6 +151,22 @@ func _fengliu_register_stats() -> void:
 	dir.list_dir_end()
 
 
+# 把本模组 stats 目录的次要属性哈希同步给 RunData（RunData 就绪后调用）
+func fengliu_sync_secondary_stat_hashs() -> void:
+	for stat_resource in stats:
+		if stat_resource == null or not (stat_resource is StatData):
+			continue
+
+		if not stat_resource.resource_path.begins_with(FENGLIU_STATS_DIR):
+			continue
+
+		if stat_resource.is_primary_stat:
+			continue
+			
+		if not RunData.fengliu_secondary_stat_hashs.has(stat_resource.stat_hash):
+			RunData.fengliu_secondary_stat_hashs.append(stat_resource.stat_hash)
+
+
 # 判断自定义属性是否已登记
 func _fengliu_has_custom_stat(stat_name: String) -> bool:
 	for existing_stat in stats:

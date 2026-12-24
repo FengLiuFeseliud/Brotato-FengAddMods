@@ -4,59 +4,6 @@ extends "res://singletons/temp_stats.gd"
 # 扩展：TempStats 支持次要属性
 
 
-# 次要属性
-const ALL_SECONDARY_STATS = [
-	"consumable_heal",
-	"xp_gain",
-	"effect_pickup_range",
-	"explosion_size",
-	"explosion_damage",
-	"effect_bouncing",
-	"piercing",
-	"piercing_damage",
-	"damage_against_bosses",
-	"structure_attack_speed",
-	"structure_range",
-	"burning_cooldown_reduction",
-	"burning_spread",
-	"knockback",
-	"chance_double_gold",
-	"free_rerolls",
-	"trees",
-	"number_of_enemies",
-	"accuracy",
-
-	"hp_start_wave",
-	"hp_start_next_wave",
-
-    "items_price",
-	"reroll_price",
-
-	"enemy_speed",
-	"enemy_damage",
-	"enemy_health",
-
-    # 子弹缩放
-    "fengliu_bullet_scale",
-	"fengliu_tree_drop_double",
-	"fengliu_rekindling",
-	"fengliu_reduce_shield_damage",
-	"fengliu_consumable_shield_regen",
-	"fengliu_wanted_item_tag_chance",
-	"fengliu_hit_shield_drop_consumable",
-	"fengliu_puddle_size",
-	"fengliu_overheal",
-	"fengliu_ignore_knockback_resistance",
-	"fengliu_freeze_chance",
-	"fengliu_fanatic_duration",
-	"fengliu_fanatic_chance"
-]
-
-
-# 次要属性哈希列表缓存
-var _fengliu_secondary_stats_hashs: Array = []
-
-
 # 次要属性叠加台账（存在 effects 里、随存档走）：[{stat_hash, amount}]
 # 台账必须可序列化，否则读档后台账丢失、链接层数值会被重复叠加（运动员 -5%/失效定向训练 就是这样变成负几百的）
 var fengliu_secondary_ledger_key_hash: int = Keys.empty_hash
@@ -69,15 +16,6 @@ func _fengliu_ensure_ledger_key() -> void :
 	# 已生成则直接复用（哈希表由 RunData 持有，读写共用一份）
 	if fengliu_secondary_ledger_key_hash == Keys.empty_hash:
 		fengliu_secondary_ledger_key_hash = RunData.fengliu_secondary_ledger_key_hash(_fengliu_is_linked_stats_layer())
-
-
-# 懒生成次要属性哈希列表
-func _fengliu_ensure_secondary_hashs_generated() -> void :
-	# 已生成过则直接复用
-	if _fengliu_secondary_stats_hashs.size() > 0:
-		return
-	for secondary_stat in ALL_SECONDARY_STATS:
-		_fengliu_secondary_stats_hashs.append(Keys.generate_hash(secondary_stat))
 
 
 func init_stats() -> Dictionary:
@@ -101,11 +39,9 @@ func init_stats() -> Dictionary:
 	return stats
 
 
-# 判断是否为次要属性哈希
+# 判断是否为次要属性哈希（原版与模组次要属性统一从 RunData 的完整列表判断）
 func _fengliu_is_secondary_stat(stat_hsh: int) -> bool:
-	# 先确保哈希列表已生成
-	_fengliu_ensure_secondary_hashs_generated()
-	return _fengliu_secondary_stats_hashs.has(stat_hsh)
+	return RunData.all_secondary_stats_hashs.has(stat_hsh)
 
 
 # 重置临时属性层：先按台账把链接层叠加量从 effects 回滚，再清理 TempStats 层
