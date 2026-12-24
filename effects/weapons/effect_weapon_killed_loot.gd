@@ -24,8 +24,21 @@ static func get_id() -> String:
 	return "fengliu_weapon_killed_loot"
 
 
-func get_args(_player_index: int) -> Array:
+# 诅咒强化
+func fengliu_apply_curse(base_effect: Resource, curse_factor: float) -> void:
+	if base_effect == null or base_effect.get_script() != get_script():
+		return
 
+	var factor := 1.0 + curse_factor
+	value = int(max(1.0, floor(float(base_effect.value) / factor)))
+	gain_value = base_effect.gain_value / factor
+	if base_effect.cap_value > 0.0:
+		cap_value = max(1.0, floor(base_effect.cap_value / factor))
+	else:
+		cap_value = 0.0
+
+
+func get_args(_player_index: int) -> Array:
     # 返回数组按顺序填充描述文本 {0}~{2} 占位符：
     #   [0] = 当前击杀数要求 (value_count)
     #   [1] = 成长倍率 / 倍率属性图标文本
@@ -42,7 +55,7 @@ func get_args(_player_index: int) -> Array:
         text = Utils.get_scaling_stat_icon_text(key_hash, gain_value)
 
     return [
-        str(value_count),
+        str(int(value_count)),
         text,
-        str(cap_value)
+        str(int(cap_value))
     ]

@@ -30,6 +30,15 @@ func set_item(item_data: ItemParentData, player_index: int, item_count: = 1) -> 
 			break
 	if hide_info and item is CharacterData:
 		hide_info = false
+
+	if hide_info and get_tree().current_scene is BaseEndRun:
+		hide_info = false
+
+	if hide_info:
+		var dlc_data = ItemService.get_dlc_data_by_id("primal_dread")
+		if dlc_data != null and dlc_data.is_tumor(item):
+			hide_info = false
+			
 	_vbox_container.visible = show_details and expand_indefinitely and not hide_info
 	_scroll_container.visible = show_details and not expand_indefinitely and not hide_info
 	_set_scroll_input_enabled(_scroll_container.visible)

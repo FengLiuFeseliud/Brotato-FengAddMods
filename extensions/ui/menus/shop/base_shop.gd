@@ -44,6 +44,7 @@ func fengliu_apply_shop_barter_charge(p_player_index: int) -> void :
 func fengliu_reroll_barter_shop_data(p_player_index: int) -> void :
 	if RunData.get_player_effect(effect_fengliu_barter_purchases, p_player_index) <= 0:
 		return
+		
 	if RunData.get_player_effect(effect_fengliu_barter_same_tier, p_player_index).size() == 0:
 		return
 

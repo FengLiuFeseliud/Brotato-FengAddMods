@@ -864,9 +864,9 @@ func on_consumable_picked_up(consumable: Node, player_index: int) -> void :
 		.on_consumable_picked_up(consumable, player_index)
 		return
 
-	# 自动开箱
+	# 自动开箱（有 effect_crate_give_weapon 时跳过，交由开箱选择流程处理武器）
 	effects = RunData.get_player_effect(effect_fengliu_auto_open_box, player_index)
-	if effects.size() > 0:
+	if effects.size() > 0 and RunData.get_player_effect(Keys.effect_crate_give_weapon_hash, player_index) <= 0:
 		fengliu_auto_open_box(consumable, player_index)
 
 	if not picked_box_need_cost:

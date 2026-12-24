@@ -6,7 +6,7 @@
 script = ExtResource( 1 )
 key = ""
 text_key = "EFFECT_DISGUISED_FRUIT"
-value = 30
+value = 25
 custom_key = "fengliu_disguised_fruit"
 storage_method = 0
 effect_sign = 3
