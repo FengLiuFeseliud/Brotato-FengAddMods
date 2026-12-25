@@ -20,22 +20,23 @@ const FENGLIU_FANATIC_ZONE_TIME_SCALE := 2.0
 # 原版区域基准尺寸（格），用于限制传送门刷新范围
 const FENGLIU_VANILLA_ZONE_WIDTH := 32
 const FENGLIU_VANILLA_ZONE_HEIGHT := 24
+# 传送门落点避让坑洞：默认半径与安全距离（像素）
+const FENGLIU_HOLE_DEFAULT_RADIUS := 130.0
+const FENGLIU_PORTAL_HOLE_CLEARANCE := 90.0
 # 满值轮询间隔
 const FENGLIU_FANATIC_CHECK_INTERVAL := 0.2
 # 额外计时中与暂停等待返回时的 HUD 计时颜色（与狂热条一致）
 const FENGLIU_FANATIC_TIMER_COLOR := Color( "ffd700" )
 # 狂热小条在经验条下方占用的高度
 const FENGLIU_FANATIC_HUD_SPACE := 7.0
-# 整图背景工具（线条空间）
-const FENGLIU_TERRAIN_MANAGER = preload("res://mods-unpacked/FengLiu-FengAddMods/terrain/terrain_manager.gd")
 # 影子 Boss 击杀归属解析
 const FENGLIU_SHADOW_ATTRIBUTION = preload("res://mods-unpacked/FengLiu-FengAddMods/content_data/entities/units/bosses/shadow/shadow_attribution.gd")
+# 整图背景工具（线条空间）
 const FENGLIU_WHOLE_BACKGROUND = preload("res://mods-unpacked/FengLiu-FengAddMods/zones/zone_line_space/background_whole_image.gd")
 
 
 var _fengliu_damage_meter_sync_timer: float = 0.0
 var _fengliu_shield_hud = null
-var _fengliu_bomb_hud_ready: bool = false
 var _fengliu_fanatic_hud = null
 
 
@@ -103,13 +104,12 @@ var _fengliu_fanatic_whole_applied: bool = false
 var _fengliu_fanatic_origin_whole: bool = false
 var _fengliu_fanatic_saved_background = null
 var _fengliu_fanatic_saved_zone = null
-var _fengliu_fanatic_terrain = null
+var _fengliu_fanatic_hole_circles: Array = []
 
 
 func _ready() -> void :
 	fengliu_reserve_shield_space()
 	_fengliu_init_shield_hud()
-	_fengliu_init_bomb_hud()
 	fengliu_reserve_fanatic_space()
 	_fengliu_init_fanatic_hud()
 	call_deferred("_fengliu_fanatic_init")
@@ -192,45 +192,6 @@ func _fengliu_init_shield_hud() -> void:
 	ModLoaderLog.info("FengliuShieldHUD created under UI/HUD", "FengAddMods")
 
 
-# 在每条玩家 HUD 的护甲/护盾（hit protection）计数下方追加炸弹计数
-func _fengliu_init_bomb_hud() -> void :
-	if _fengliu_bomb_hud_ready:
-		return
-	_fengliu_bomb_hud_ready = true
-
-	var counter_script = load(
-		"res://mods-unpacked/FengLiu-FengAddMods/ui/fengliu_bomb_counter.gd"
-	)
-	if counter_script == null:
-		return
-
-	for idx in [1, 2, 3, 4]:
-		var container = get_node_or_null("UI/HUD/LifeContainerP%d" % idx)
-		if container == null:
-			continue
-		if container.get_node_or_null("FengliuBombCounter") != null:
-			continue
-		var hit_protection = container.get_node_or_null("UIHitProtection")
-		if hit_protection == null:
-			continue
-
-		var counter = hit_protection.duplicate()
-		counter.name = "FengliuBombCounter"
-		counter.set_script(counter_script)
-		counter.anchor_left = 0.0
-		counter.anchor_top = 0.0
-		counter.anchor_right = 0.0
-		counter.anchor_bottom = 0.0
-		counter.margin_left = 0.0
-		counter.margin_top = 0.0
-		counter.margin_right = 0.0
-		counter.margin_bottom = 0.0
-		counter.rect_min_size = Vector2(0, 64)
-		counter.player_index = idx - 1
-		container.add_child(counter)
-		container.move_child(counter, hit_protection.get_index() + 1)
-
-
 # 在每条玩家 HUD 的经验条下方插入占位，给狂热小条腾出空间
 func fengliu_reserve_fanatic_space() -> void :
 	for idx in [1, 2, 3, 4]:
@@ -305,7 +266,6 @@ func _on_EntitySpawner_players_spawned(players: Array) -> void :
 
 	if _fengliu_shield_hud == null or not is_instance_valid(_fengliu_shield_hud):
 		_fengliu_init_shield_hud()
-	_fengliu_init_bomb_hud()
 
 	var text_manager = _floating_text_manager
 	for player in _players:
@@ -1366,13 +1326,6 @@ func _fengliu_fanatic_init() -> void:
 	var _error = timer.connect("timeout", self, "_fengliu_fanatic_on_extra_timeout")
 	_fengliu_fanatic_extra_timer = timer
 
-	# 中空内部不刷怪：敌人/中立物生成后若落在中心附近就推出去
-	if _entity_spawner != null:
-		if not _entity_spawner.is_connected("enemy_spawned", self, "_fengliu_fanatic_on_monster_spawned"):
-			_entity_spawner.connect("enemy_spawned", self, "_fengliu_fanatic_on_monster_spawned")
-		if not _entity_spawner.is_connected("neutral_spawned", self, "_fengliu_fanatic_on_monster_spawned"):
-			_entity_spawner.connect("neutral_spawned", self, "_fengliu_fanatic_on_monster_spawned")
-
 	# 计时文本改由本脚本统一刷新，避免原版每帧覆盖
 	if _wave_timer_label != null and is_instance_valid(_wave_timer_label):
 		_wave_timer_label.set_process(false)
@@ -1453,19 +1406,13 @@ func _fengliu_fanatic_tick(delta: float) -> void:
 			return
 
 
-# 先规划地形、留出空地，再把传送门放进这块空地
+# 生成狂热传送门并记录所属玩家
 func _fengliu_fanatic_spawn_portal(player_index: int) -> void:
 	var scene: PackedScene = load(FENGLIU_FANATIC_PORTAL_SCENE_PATH)
 	if scene == null:
 		return
 
-	# 规划地形时就把传送门位置定下来，石头全部绕开这个点
-	var terrain = _fengliu_fanatic_ensure_terrain()
-	var portal_position := Vector2(-1.0, -1.0)
-	if terrain != null:
-		portal_position = terrain.plan_for_zone(ZoneService.current_zone)
-	if portal_position.x < 0.0:
-		portal_position = _fengliu_fanatic_pick_portal_position(player_index)
+	var portal_position := _fengliu_fanatic_pick_portal_position(player_index)
 
 	var portal = scene.instance()
 	_gpe_container.add_child(portal)
@@ -1486,7 +1433,7 @@ func _fengliu_fanatic_pick_portal_position(_player_index: int) -> Vector2:
 	var pixels: Vector2 = max_cells * Utils.TILE_SIZE
 	var edge: float = Utils.EDGE_MAP_DIST
 	var origin: Vector2 = ZoneService.current_zone_min_position
-	_fengliu_fanatic_ensure_terrain()
+	_fengliu_fanatic_collect_hole_circles()
 
 	var candidate := Vector2.ZERO
 	for i in 40:
@@ -1498,42 +1445,39 @@ func _fengliu_fanatic_pick_portal_position(_player_index: int) -> Vector2:
 	return candidate
 
 
-# 狂热地形：落地传送门生成前已经规划好的石头
-func _fengliu_fanatic_spawn_rocks() -> void:
-	var terrain = _fengliu_fanatic_ensure_terrain()
-	if terrain == null:
+# 收集地图上已有的坑洞圆（中心 + 半径）
+func _fengliu_fanatic_collect_hole_circles() -> void:
+	_fengliu_fanatic_hole_circles.clear()
+	if _gpe_container == null:
 		return
-
-	terrain.spawn_planned()
-
-
-# 清掉本区域石头、中空中心与坑洞缓存
-func _fengliu_fanatic_clear_rocks() -> void:
-	if _fengliu_fanatic_terrain != null:
-		_fengliu_fanatic_terrain.clear()
-
-
-# 中空内部不刷怪：落在中心附近或石头里的怪，就近挪到空位
-func _fengliu_fanatic_on_monster_spawned(monster) -> void:
-	if _fengliu_fanatic_terrain != null:
-		_fengliu_fanatic_terrain.on_monster_spawned(monster)
+	for child in _gpe_container.get_children():
+		if child == null or not is_instance_valid(child):
+			continue
+		if not _fengliu_fanatic_is_hole_node(child):
+			continue
+		var radius: float = FENGLIU_HOLE_DEFAULT_RADIUS
+		var shape_node = child.get_node_or_null("CollisionShape2D")
+		if shape_node != null and shape_node.shape is CircleShape2D:
+			radius = shape_node.shape.radius
+		_fengliu_fanatic_hole_circles.append({"pos": child.global_position, "radius": radius})
 
 
-# 传送门是否压到坑洞（交给地形管理类判定）
+# 按节点名或脚本识别坑洞
+func _fengliu_fanatic_is_hole_node(node) -> bool:
+	if node.name.to_lower().begins_with("hole"):
+		return true
+	var script_ref = node.get_script()
+	return script_ref != null and script_ref.resource_path.ends_with("entities/gpe/hole/hole.gd")
+
+
+# 传送门是否压到坑洞
 func _fengliu_fanatic_hits_hole_for_portal(pos: Vector2) -> bool:
-	if _fengliu_fanatic_terrain == null:
-		return false
-	return _fengliu_fanatic_terrain.hits_hole_for_portal(pos)
-
-
-# 懒建地形管理类并挂到游戏元素容器
-func _fengliu_fanatic_ensure_terrain():
-	if _fengliu_fanatic_terrain == null:
-		_fengliu_fanatic_terrain = FENGLIU_TERRAIN_MANAGER.new()
-		_fengliu_fanatic_terrain.name = "FengliuFanaticTerrain"
-		add_child(_fengliu_fanatic_terrain)
-		_fengliu_fanatic_terrain.setup(_gpe_container)
-	return _fengliu_fanatic_terrain
+	if _fengliu_fanatic_hole_circles.empty():
+		_fengliu_fanatic_collect_hole_circles()
+	for hole in _fengliu_fanatic_hole_circles:
+		if pos.distance_to(hole["pos"]) < hole["radius"] + FENGLIU_PORTAL_HOLE_CLEARANCE:
+			return true
+	return false
 
 
 # 清零该玩家的狂热（每人独立，不再全队共用）
@@ -1619,7 +1563,6 @@ func _fengliu_fanatic_start_extra_time(player) -> void:
 		_fengliu_fanatic_extra_timer.start(extra_duration)
 		_fengliu_fanatic_setup_extra_spawner(target_zone, extra_duration)
 		_fengliu_fanatic_zone_swapped = true
-		_fengliu_fanatic_spawn_rocks()
 	else:
 		_fengliu_fanatic_extra_timer.start(extra_duration)
 
@@ -1851,7 +1794,6 @@ func _fengliu_fanatic_on_extra_timeout() -> void:
 
 # 再次进入传送门：提前结束额外计时、还原区域并关闭传送门
 func _fengliu_fanatic_finish_return() -> void:
-	_fengliu_fanatic_clear_rocks()
 	_fengliu_fanatic_extra_active = false
 	_fengliu_fanatic_clear_extra_spawner()
 	if _fengliu_fanatic_extra_timer != null:
@@ -1884,7 +1826,6 @@ func _fengliu_fanatic_finish_return() -> void:
 
 # 波次结束/玩家死亡时中止额外计时（波次本身已结束，不再恢复计时）
 func _fengliu_fanatic_abort_extra() -> void:
-	_fengliu_fanatic_clear_rocks()
 	if _fengliu_fanatic_portal != null and is_instance_valid(_fengliu_fanatic_portal):
 		_fengliu_fanatic_portal.queue_free()
 	_fengliu_fanatic_portal = null

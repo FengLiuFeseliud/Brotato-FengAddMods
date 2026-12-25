@@ -430,11 +430,6 @@ EFFECT_FENGLIU_UNIQUE_WEAPON_TWIN,You can own {0} copies of each unique weapon.,
 CHOSEN,The Chosen One,天选者
 EFFECT_FENGLIU_TWO_WEAPONS_LIMIT,You can only equip 2 weapons,同时仅能装备2把武器
 EFFECT_FENGLIU_STAT_GAINS_UP,{0} modifications are increased by {1},{0}的修改增加{1}
-ITEM_BOMB,Bomb,炸弹
-EFFECT_BOMB,"Gain +{0} bombs. After a bomb is dropped, it explodes after 0.5s, dealing {1} ({2}) damage to nearby enemies.
-{3}","获得{0}枚炸弹，丢下一枚炸弹后，0.5秒爆炸对周围敌人造成{1}（{2}）伤害
-{3}"
-EFFECT_BOMB_HINT,"Press [Space] (or [X] on a gamepad) to drop a bomb",按空格键（手柄 X 键）丢下炸弹
 ITEM_MARIGOLD,Marigold,金盏花
 EFFECT_MARIGOLD,"Summons a Marigold that produces Meca Parts every 20s on the Meca evolution line, Mutation Fruits every 20s on the Mutation evolution line, or 20 materials every {0}s when no evolution line is chosen [color=gray](no copy)[/color]",召唤一株金盏花，每{0}秒产出1个芯片/异变消耗品，未选择进化线时产出20材料[color=gray]（无法被复制）[/color]
 EFFECT_SHOP_BARTER_CHARGE,"When you enter the shop, for each {0} items you own, 1 of your next purchases will be paid with a random owned item instead of Materials [{1}]","进入商店时，每拥有{0}件道具，后续1次购买将改为使用随机已有道具代替材料 [{1}]"

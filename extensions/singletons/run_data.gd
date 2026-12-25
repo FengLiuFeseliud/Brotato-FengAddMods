@@ -124,8 +124,7 @@ const FENGLIU_EFFECT_SLOT_KEYS := [
 	"fengliu_no_hit_material",
 	"fengliu_full_shield_stat_link",
 	"fengliu_acid_puddle_reverse",
-	"fengliu_below_hp",
-	"fengliu_bomb_explosion"
+	"fengliu_below_hp"
 ]
 
 
